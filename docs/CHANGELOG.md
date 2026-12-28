@@ -8,7 +8,7 @@ The operator loads P1S AMS units with spools of several brands and wants to see,
 
 **Driver fix included.** P1 printers report only changed values, and the driver replaced the whole cached `ams` object on each push, so a partial AMS report (one tray, or only `tray_now`) made the other trays disappear until the next full report. This also affected the slot list of the G-code upload form. AMS reports are now merged by unit and tray id, and a slot counts as loaded only if `tray_exist_bits` says so.
 
-Display only: dispatch, slot choice, holds and part counts are unchanged. Implemented from OpenBambuAPI mqtt.md with mocked MQTT tests.
+Display only: dispatch, slot choice, holds and part counts are unchanged. Implemented from OpenBambuAPI mqtt.md with mocked MQTT tests, and checked on a real P1S with one AMS.
 
 ### Changes
 - `server/drivers/bambu.js`: `mergeAms` for partial AMS pushes; `getAmsDetails` (units, trays, external spool, active tray, Bambu-only remain).

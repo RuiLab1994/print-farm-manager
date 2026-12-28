@@ -29,4 +29,4 @@ Spools from other brands have no chip: material and colour appear only if they w
 | `server/routes/ams.js` | `GET /api/printers/:id/ams` |
 | `client/src/components/AmsView.jsx` | compact row for Fleet cards; detailed view and self-refreshing `AmsPanel` (10 s) for the printer page |
 
-Implemented from the protocol docs with mocked MQTT tests.
+Implemented from the protocol docs with mocked MQTT tests, and checked on a real P1S with one AMS on 2026-12-28 (four slots, one empty, tray in use shown).
