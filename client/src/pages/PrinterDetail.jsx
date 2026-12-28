@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import CameraView from '../components/CameraView';
+import { AmsPanel } from '../components/AmsView';
 
 function formatTimestamp(ms) {
   if (!ms) return '—';
@@ -519,6 +520,17 @@ export default function PrinterDetail() {
               <div style={{ fontSize: 11, color: '#475569', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* AMS contents (Bambu only, fork feature: docs/ams.md) */}
+      {printer.type === 'bambu' && printer.is_active !== 0 && (
+        <div style={{
+          background: '#131720', border: '1px solid #1e2433',
+          borderRadius: 8, padding: '14px 18px', marginBottom: 24,
+        }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 10 }}>AMS</div>
+          <AmsPanel printerId={printer.id} />
         </div>
       )}
 

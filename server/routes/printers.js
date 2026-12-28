@@ -94,6 +94,11 @@ module.exports = (db, scheduler = null) => {
       p.confirm_parts_per_plate = target ? target.parts_per_plate : null;
       p.confirm_credited        = target ? partLedger.jobNetCredit(db, target) : null;
     }
+    // Live AMS contents for Bambu printers (null until the printer has reported).
+    if (printers.some(p => p.type === 'bambu')) {
+      const { getAmsDetails } = require('../drivers/bambu');
+      for (const p of printers) if (p.type === 'bambu') p.ams = getAmsDetails(p);
+    }
     res.json(printers);
   });
 

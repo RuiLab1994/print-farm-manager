@@ -2,6 +2,24 @@
 
 ---
 
+## 2026-12-28: Bambu AMS contents on Fleet and printer page (fork)
+
+The operator loads P1S AMS units with spools of several brands and wants to see, without walking to each printer, what is in every slot. Every Bambu card in Fleet now shows a row of colour squares (one per slot, tooltip with material and percent, the tray in use outlined), and the printer page has an AMS card with material, spool name, colour, percentage (Bambu RFID spools only) and the tray in use, refreshed every 10 s.
+
+**Driver fix included.** P1 printers report only changed values, and the driver replaced the whole cached `ams` object on each push, so a partial AMS report (one tray, or only `tray_now`) made the other trays disappear until the next full report. This also affected the slot list of the G-code upload form. AMS reports are now merged by unit and tray id, and a slot counts as loaded only if `tray_exist_bits` says so.
+
+Display only: dispatch, slot choice, holds and part counts are unchanged. Implemented from OpenBambuAPI mqtt.md with mocked MQTT tests.
+
+### Changes
+- `server/drivers/bambu.js`: `mergeAms` for partial AMS pushes; `getAmsDetails` (units, trays, external spool, active tray, Bambu-only remain).
+- `server/routes/printers.js`: `GET /api/printers` includes `ams` for Bambu printers.
+- `server/routes/ams.js` (new), `server/index.js`: `GET /api/printers/:id/ams`.
+- `client/src/components/AmsView.jsx` (new): compact and detailed AMS views, `AmsPanel`.
+- `client/src/pages/Fleet.jsx`, `client/src/pages/PrinterDetail.jsx`: AMS row on cards, AMS card on the printer page.
+- `client/i18n/it.json`: Italian for the new text.
+- `server/tests/bambu-driver.test.js` (5 new tests), `server/tests/ams-route.test.js` (new, 4 tests).
+- `docs/ams.md` (new), `docs/api.md`, `docs/web-app.md`, `docs/README.md`.
+
 ## 2026-12-28: Bambu A1/P1 live camera (fork)
 
 The farm runs Bambu P1S printers, and the operator wants to see the plate without opening Bambu Studio for each one. The printer page now shows the built-in camera of Bambu A1 and P1 printers, and the Fleet page has a "Show cameras" button that adds a live thumbnail to every Bambu card. The upstream project lists Bambu camera streaming as a parked feature; this fork adds it at the owner's request.

@@ -732,5 +732,15 @@
  "ETIMEDOUT": "stampante non raggiungibile",
  "EHOSTUNREACH": "stampante non raggiungibile",
  "ENETUNREACH": "rete non raggiungibile",
- "ECONNRESET": "connessione interrotta"
+ "ECONNRESET": "connessione interrotta",
+ "AMS": "AMS",
+ "Empty": "Vuoto",
+ "IN USE": "IN USO",
+ "External spool": "Bobina esterna",
+ "No AMS connected.": "Nessun AMS collegato.",
+ "Waiting for the printer to report the AMS…": "In attesa che la stampante comunichi lo stato dell'AMS…",
+ "AMS {}": "AMS {}",
+ "{}: empty": "{}: vuoto",
+ "in use": "in uso",
+ "AMS is only available for Bambu printers": "L'AMS è disponibile solo per le stampanti Bambu"
 }

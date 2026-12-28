@@ -77,7 +77,12 @@ function getOrCreateConnection(printer) {
       // All status fields arrive under data.print.
       // Merge — Bambu sends partial updates, not a full snapshot each time.
       if (data.print) {
+        const prevAms = conn.latestPrint?.ams;
         conn.latestPrint = { ...conn.latestPrint, ...data.print };
+        // The P1 series only reports values that changed (OpenBambuAPI mqtt.md), so an
+        // `ams` push may carry one tray, or only tray_now. Merge it into what we have
+        // instead of replacing it, or the other trays would vanish until the next pushall.
+        if (data.print.ams && prevAms) conn.latestPrint.ams = mergeAms(prevAms, data.print.ams);
       }
     } catch (_) {}
   });
@@ -199,6 +204,104 @@ async function getStatus(printer) {
   const currentFile = rawFilename ? rawFilename.replace(/^\d+_/, '') : null;
 
   return { status, progress, timeRemaining, currentFile };
+}
+
+// ─── AMS contents ─────────────────────────────────────────────────────────────
+
+// Deep merge of a partial `ams` report into the cached one: units by id, trays by id.
+// Whether a tray holds filament is decided later from tray_exist_bits, not from
+// leftover fields, so a spool removed after a merge is not shown as still loaded.
+function mergeAms(prev, next) {
+  const out = { ...prev, ...next };
+  if (Array.isArray(next.ams)) {
+    // Units not mentioned in this push (a second AMS) keep their last known state.
+    const units = new Map((Array.isArray(prev.ams) ? prev.ams : []).map(u => [u.id, u]));
+    for (const unit of next.ams) units.set(unit.id, mergeAmsUnit(units.get(unit.id), unit));
+    out.ams = [...units.values()];
+  } else if (prev.ams) {
+    out.ams = prev.ams;
+  }
+  return out;
+}
+
+function mergeAmsUnit(old, unit) {
+  if (!old) return unit;
+  const merged = { ...old, ...unit };
+  if (Array.isArray(unit.tray)) {
+    // Trays not mentioned in this push keep their last known state.
+    const byId = new Map((Array.isArray(old.tray) ? old.tray : []).map(t => [t.id, t]));
+    for (const t of unit.tray) {
+      const ot = byId.get(t.id);
+      // A tray reported with only its id is empty: drop the stale fields.
+      byId.set(t.id, Object.keys(t).length === 1 || !ot ? t : { ...ot, ...t });
+    }
+    merged.tray = [...byId.values()];
+  }
+  return merged;
+}
+
+// Bit i of a hex bitmask string such as tray_exist_bits ("e" = slots 1, 2, 3).
+// Returns null when the printer did not send the mask.
+function bitSet(hex, i) {
+  if (hex == null || hex === '') return null;
+  const n = parseInt(hex, 16);
+  if (Number.isNaN(n)) return null;
+  return Math.floor(n / 2 ** i) % 2 === 1;
+}
+
+// "RRGGBBAA" (Bambu tray_color) -> "#RRGGBB", or null.
+function trayColor(c) {
+  return typeof c === 'string' && /^[0-9a-fA-F]{6}/.test(c) ? '#' + c.slice(0, 6).toUpperCase() : null;
+}
+
+// Contents of every AMS unit and the external spool, read from the cached MQTT state
+// (field names from OpenBambuAPI mqtt.md). Returns null until the printer has reported.
+//   { units: [{ id, humidity, trays: [{ slot, tray, loaded, type, name, color, remain, active }] }],
+//     external: { slot: -1, loaded, type, name, color, remain: null, active } }
+//   slot   compound id (ams_id * 4) + tray_id, the number the scheduler's ams_slot uses
+//   remain percent left, only for Bambu RFID spools (tray_is_bbl_bits); null otherwise
+//   active the tray the printer is feeding from now (tray_now; 254 = external spool)
+function getAmsDetails(printer) {
+  const conn = connections.get(printer.id);
+  if (!conn?.latestPrint) return null;
+  const ams = conn.latestPrint.ams || {};
+  const activeNow = parseInt(ams.tray_now, 10);
+  const units = [];
+  for (const unit of Array.isArray(ams.ams) ? ams.ams : []) {
+    const amsId = parseInt(unit.id, 10);
+    if (Number.isNaN(amsId)) continue;
+    const trays = [];
+    for (let t = 0; t < 4; t++) {
+      const tray = (unit.tray || []).find(x => parseInt(x.id, 10) === t) || {};
+      const slot = amsId * 4 + t;
+      const exist = bitSet(ams.tray_exist_bits, slot);
+      const loaded = !!tray.tray_type && exist !== false;
+      const isBbl = bitSet(ams.tray_is_bbl_bits, slot) === true;
+      const remain = Number(tray.remain);
+      trays.push({
+        slot, tray: t, loaded,
+        type:   loaded ? tray.tray_type : null,
+        name:   loaded ? (tray.tray_sub_brands || null) : null,
+        color:  loaded ? trayColor(tray.tray_color) : null,
+        remain: loaded && isBbl && remain >= 0 && remain <= 100 ? remain : null,
+        active: activeNow === slot,
+      });
+    }
+    units.push({ id: amsId, humidity: unit.humidity ?? null, trays });
+  }
+  const vt = conn.latestPrint.vt_tray;
+  const vtLoaded = !!vt?.tray_type;
+  return {
+    units,
+    external: {
+      slot: -1, loaded: vtLoaded,
+      type:  vtLoaded ? vt.tray_type : null,
+      name:  vtLoaded ? (vt.tray_sub_brands || null) : null,
+      color: vtLoaded ? trayColor(vt.tray_color) : null,
+      remain: null,
+      active: activeNow === 254,
+    },
+  };
 }
 
 // ─── Upload & Print ───────────────────────────────────────────────────────────
@@ -386,4 +489,4 @@ async function checkIfPrinting(printer) {
   return status === 'PRINTING' || status === 'PAUSED';
 }
 
-module.exports = { getStatus, uploadAndPrint, cancelJob, checkIfPrinting, getAmsSlots, deleteFile, dropConnection };
+module.exports = { getStatus, uploadAndPrint, cancelJob, checkIfPrinting, getAmsSlots, getAmsDetails, deleteFile, dropConnection };

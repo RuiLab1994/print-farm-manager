@@ -5,6 +5,7 @@ import EmptyState from '../components/EmptyState';
 import { useConfirm } from '../useConfirm';
 import { useToast } from '../useToast';
 import CameraView from '../components/CameraView';
+import AmsView from '../components/AmsView';
 
 const STATUS_COLORS = {
   PRINTING:   { bg: '#1e3a5f', text: '#60a5fa', label: 'Printing' },
@@ -160,6 +161,9 @@ function PrinterCard({ printer, selected, onToggleSelect, onSetReady, onBadPrint
           </span>
         )}
       </div>
+
+      {/* AMS contents (Bambu; fork feature, docs/ams.md) */}
+      {printer.type === 'bambu' && printer.ams && <AmsView ams={printer.ams} compact />}
 
       {/* Camera thumbnail (Bambu A1/P1, toggled from the page header; fork feature) */}
       {showCamera && printer.type === 'bambu' && (

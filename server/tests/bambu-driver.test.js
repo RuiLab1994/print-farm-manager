@@ -375,3 +375,75 @@ describe('uploadAndPrint — non-.3mf rejection', () => {
     expect(mockPublish).not.toHaveBeenCalled();
   });
 });
+
+// ─── getAmsDetails (fork: AMS contents on Fleet and printer page) ───────────
+
+describe('getAmsDetails', () => {
+  // Message handler helper that sends more than one push for the same printer.
+  function push(printer, printData) {
+    messageHandler(null, Buffer.from(JSON.stringify({ print: printData })));
+  }
+
+  test('returns null before the printer has reported', () => {
+    expect(bambu.getAmsDetails(nextPrinter())).toBeNull();
+  });
+
+  test('lists four trays per unit with type, colour, Bambu remain and the active tray', () => {
+    const printer = nextPrinter();
+    pushStatus(printer, {
+      ams: {
+        ams: [{ id: '0', humidity: '4', tray: [
+          { id: '0' },
+          { id: '1', tray_type: 'PLA', tray_sub_brands: 'PLA Basic', tray_color: 'FFD700FF', remain: 80 },
+          { id: '2', tray_type: 'PETG', tray_color: '112233FF', remain: -1 },
+          { id: '3', tray_type: 'PLA', tray_color: '000000FF', remain: 0 },
+        ] }],
+        tray_exist_bits: 'e',   // slots 1, 2, 3
+        tray_is_bbl_bits: '2',  // only slot 1 is a Bambu RFID spool
+        tray_now: '1',
+      },
+      vt_tray: { tray_type: '', tray_color: '00000000' },
+    });
+    const d = bambu.getAmsDetails(printer);
+    expect(d.units).toHaveLength(1);
+    const [t0, t1, t2, t3] = d.units[0].trays;
+    expect(t0).toMatchObject({ slot: 0, loaded: false, type: null, active: false });
+    expect(t1).toMatchObject({ slot: 1, loaded: true, type: 'PLA', name: 'PLA Basic', color: '#FFD700', remain: 80, active: true });
+    expect(t2).toMatchObject({ slot: 2, loaded: true, type: 'PETG', remain: null }); // not Bambu: no remain
+    expect(t3).toMatchObject({ slot: 3, loaded: true, remain: null });               // not Bambu even at 0
+    expect(d.external).toMatchObject({ slot: -1, loaded: false });
+  });
+
+  test('a partial AMS push (P1 sends only changes) keeps the other trays', () => {
+    const printer = nextPrinter();
+    pushStatus(printer, {
+      ams: { ams: [{ id: '0', tray: [
+        { id: '0', tray_type: 'PLA', tray_color: 'FF0000FF' },
+        { id: '1', tray_type: 'ABS', tray_color: '00FF00FF' },
+      ] }], tray_exist_bits: '3', tray_now: '255' },
+    });
+    push(printer, { ams: { tray_now: '0' } });                                        // only the active tray
+    push(printer, { ams: { ams: [{ id: '0', tray: [{ id: '1', remain: 50 }] }] } }); // one field of one tray
+    const trays = bambu.getAmsDetails(printer).units[0].trays;
+    expect(trays[0]).toMatchObject({ loaded: true, type: 'PLA', active: true });
+    expect(trays[1]).toMatchObject({ loaded: true, type: 'ABS', color: '#00FF00' });
+  });
+
+  test('a spool removed after a merge is shown as empty', () => {
+    const printer = nextPrinter();
+    pushStatus(printer, {
+      ams: { ams: [{ id: '0', tray: [{ id: '0', tray_type: 'PLA', tray_color: 'FF0000FF' }] }], tray_exist_bits: '1' },
+    });
+    push(printer, { ams: { ams: [{ id: '0', tray: [{ id: '0' }] }], tray_exist_bits: '0' } });
+    expect(bambu.getAmsDetails(printer).units[0].trays[0]).toMatchObject({ loaded: false, type: null });
+  });
+
+  test('reports the external spool and marks it active on tray_now 254', () => {
+    const printer = nextPrinter();
+    pushStatus(printer, {
+      ams: { ams: [], tray_now: '254' },
+      vt_tray: { tray_type: 'PETG', tray_color: 'AABBCCFF' },
+    });
+    expect(bambu.getAmsDetails(printer).external).toMatchObject({ loaded: true, type: 'PETG', color: '#AABBCC', active: true });
+  });
+});

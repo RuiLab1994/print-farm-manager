@@ -53,6 +53,8 @@ Returns all active printers (`is_active = 1`) ordered by name.
 
 `has_active_job` is `1` if the printer currently has a job in `uploading` or `printing` status, `0` otherwise — used by the Fleet UI to show the OFFLINE-with-job confirmation buttons.
 
+`ams` (fork feature, see [ams.md](ams.md)) is present only on Bambu printers: the live contents of every AMS unit and the external spool, read from the printer's MQTT reports, or `null` until the printer has reported. Same shape as `GET /api/printers/:id/ams`.
+
 `uploading_job_name` is the filename of the printer's active `uploading` job (`null` when none). The Fleet UI uses it with `has_uploading_job` to display an "Uploading" status overlay while a file transfers — the hardware still reports IDLE during transfer, so this is presentation-only and never written back to `status`.
 
 ### `GET /api/printers/ams?model=<model_id>`
@@ -236,6 +238,34 @@ Proxies a live `GET /api/v1/status` call to the printer's PrusaLink API and retu
   "raw": { "printer": { "state": "IDLE", ... }, "storage": { ... } }
 }
 ```
+
+### `GET /api/printers/:id/ams`
+
+Live AMS contents of one Bambu printer (fork feature, see [ams.md](ams.md)), from the cached MQTT state. Nothing is sent to the printer.
+
+```json
+{
+  "connected": true,
+  "ams": {
+    "units": [
+      { "id": 0, "humidity": "4", "trays": [
+        { "slot": 0, "tray": 0, "loaded": true,  "type": "PLA", "name": "PLA Basic", "color": "#FFD700", "remain": 80,   "active": true },
+        { "slot": 1, "tray": 1, "loaded": true,  "type": "PETG", "name": null,       "color": "#112233", "remain": null, "active": false },
+        { "slot": 2, "tray": 2, "loaded": false, "type": null,  "name": null,        "color": null,      "remain": null, "active": false },
+        { "slot": 3, "tray": 3, "loaded": false, "type": null,  "name": null,        "color": null,      "remain": null, "active": false }
+      ] }
+    ],
+    "external": { "slot": -1, "loaded": false, "type": null, "name": null, "color": null, "remain": null, "active": false }
+  }
+}
+```
+
+`slot` is `(ams_id * 4) + tray_id`, the same number a G-code's `ams_slot` uses. `remain` is the percentage left, reported only for Bambu RFID spools (`null` for other brands). `active` marks the tray the printer is feeding from now. `connected` is `false` (and `ams` `null`) until the printer has sent its first report.
+
+| Status | When |
+|---|---|
+| 400 | The printer is not of type `bambu` |
+| 404 | Printer not found |
 
 ### `GET /api/printers/:id/camera/snapshot`
 
