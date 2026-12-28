@@ -2,7 +2,7 @@
 
 Live view of the built-in camera of Bambu **A1 and P1** printers (A1, A1 mini, P1P, P1S), on the printer page and, optionally, on every Fleet card. X1, H2 and P2S printers stream RTSPS on port 322 instead and are not supported yet: their camera panel shows "Camera not available".
 
-Implemented from the protocol documentation and tested against a simulated printer (a local TLS server speaking the same protocol). **Not yet validated on a real P1S.**
+Implemented from the protocol documentation, tested against a simulated printer (a local TLS server speaking the same protocol), and **validated on a real P1S on 2026-12-28** (live image on the printer page while printing). A1 and P1P use the same protocol but have not been tried.
 
 ## Protocol
 

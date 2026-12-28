@@ -8,7 +8,7 @@ The farm runs Bambu P1S printers, and the operator wants to see the plate withou
 
 The server keeps one shared TLS connection per printer to port 6000 (protocol from OpenBambuAPI video.md), opened on the first request and closed after 30 s with nobody watching, and serves the latest JPEG from `GET /api/printers/:id/camera/snapshot`. The page polls it, once a second on the printer page and every 3 s on Fleet. X1, H2 and P2S (RTSPS on port 322) are not handled yet.
 
-Implemented from protocol docs and tested with mocked transport plus a local simulated printer over real TLS; not yet validated on hardware. Read-only: nothing here touches dispatch, holds or part counts.
+Implemented from protocol docs, tested with mocked transport plus a local simulated printer over real TLS, and validated on a real P1S (live image on the printer page during a print). A1 and P1P not tried. Read-only: nothing here touches dispatch, holds or part counts.
 
 ### Changes
 - `server/bambu-camera.js` (new): auth packet, frame parser, shared per-printer connection with idle close and reconnect.
