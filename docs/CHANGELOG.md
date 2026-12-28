@@ -2,6 +2,24 @@
 
 ---
 
+## 2026-12-28: Bambu A1/P1 live camera (fork)
+
+The farm runs Bambu P1S printers, and the operator wants to see the plate without opening Bambu Studio for each one. The printer page now shows the built-in camera of Bambu A1 and P1 printers, and the Fleet page has a "Show cameras" button that adds a live thumbnail to every Bambu card. The upstream project lists Bambu camera streaming as a parked feature; this fork adds it at the owner's request.
+
+The server keeps one shared TLS connection per printer to port 6000 (protocol from OpenBambuAPI video.md), opened on the first request and closed after 30 s with nobody watching, and serves the latest JPEG from `GET /api/printers/:id/camera/snapshot`. The page polls it, once a second on the printer page and every 3 s on Fleet. X1, H2 and P2S (RTSPS on port 322) are not handled yet.
+
+Implemented from protocol docs and tested with mocked transport plus a local simulated printer over real TLS; not yet validated on hardware. Read-only: nothing here touches dispatch, holds or part counts.
+
+### Changes
+- `server/bambu-camera.js` (new): auth packet, frame parser, shared per-printer connection with idle close and reconnect.
+- `server/routes/camera.js` (new), `server/index.js`: `GET /api/printers/:id/camera/snapshot`.
+- `client/src/components/CameraView.jsx` (new): polled live image with passive error display.
+- `client/src/pages/PrinterDetail.jsx`: Camera card for Bambu printers.
+- `client/src/pages/Fleet.jsx`: "Show cameras" toggle and card thumbnails.
+- `client/i18n/it.json`: Italian for the new text and the camera error reasons.
+- `server/tests/bambu-camera.test.js` (new, 9 tests), `server/tests/camera-route.test.js` (new, 5 tests).
+- `docs/camera.md` (new), `docs/api.md`, `docs/web-app.md`, `docs/README.md`.
+
 ## 2026-12-28: Italian interface (fork)
 
 The farm operator reads Italian, not English. Rather than editing every page, which would conflict with every future update from the original project, the client is translated at build time by a small Vite plugin and a dictionary (`client/i18n/it.json`, about 700 entries). Pages render exactly the same components; only the text that reaches the screen goes through `__t()`, so comparisons and stored values in the code are untouched. Dates, times and numbers use the Italian format. Server messages shown in toasts, alerts and printer history are translated when the dictionary has them. `UI_LANG=en` builds the original English interface.

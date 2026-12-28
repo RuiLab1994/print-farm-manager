@@ -4,6 +4,7 @@ import PollTimer from '../components/PollTimer';
 import EmptyState from '../components/EmptyState';
 import { useConfirm } from '../useConfirm';
 import { useToast } from '../useToast';
+import CameraView from '../components/CameraView';
 
 const STATUS_COLORS = {
   PRINTING:   { bg: '#1e3a5f', text: '#60a5fa', label: 'Printing' },
@@ -55,7 +56,7 @@ function formatEta(secs) {
   return `done ${time}`;
 }
 
-function PrinterCard({ printer, selected, onToggleSelect, onSetReady, onBadPrint, onUploadFailed, onDecommission, onLinkJob, onOpenDetail }) {
+function PrinterCard({ printer, selected, onToggleSelect, onSetReady, onBadPrint, onUploadFailed, onDecommission, onLinkJob, onOpenDetail, showCamera }) {
   const shownStatus = displayStatus(printer);
   const style = statusStyle(shownStatus);
   const isUploading = shownStatus === 'UPLOADING';
@@ -159,6 +160,11 @@ function PrinterCard({ printer, selected, onToggleSelect, onSetReady, onBadPrint
           </span>
         )}
       </div>
+
+      {/* Camera thumbnail (Bambu A1/P1, toggled from the page header; fork feature) */}
+      {showCamera && printer.type === 'bambu' && (
+        <CameraView printerId={printer.id} intervalMs={3000} compact />
+      )}
 
       {/* Upload in progress — file is being transferred to the printer */}
       {isUploading && (
@@ -343,6 +349,14 @@ export default function Fleet() {
   const [allModels, setAllModels]             = useState([]);
   // { printerId, printerName, jobs, selectedJobId, isHeld }
   const [linkJobModal, setLinkJobModal]       = useState(null);
+  const [showCameras, setShowCameras]         = useState(() => {
+    try { return JSON.parse(localStorage.getItem('fleet.showCameras') || 'false'); } catch (_) { return false; }
+  });
+  const toggleCameras = () => setShowCameras(v => {
+    try { localStorage.setItem('fleet.showCameras', JSON.stringify(!v)); } catch (_) {}
+    return !v;
+  });
+  const hasBambu = printers.some(p => p.type === 'bambu');
 
   useEffect(() => {
     fetch('/api/models').then(r => r.json()).then(setAllModels).catch(() => {});
@@ -722,6 +736,16 @@ export default function Fleet() {
           <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>Fleet</h1>
           <PollTimer lastPolled={lastPolled} intervalMs={15000} />
         </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+        {hasBambu && (
+          <button
+            onClick={toggleCameras}
+            title="Show the live camera of every Bambu A1/P1 printer on its card"
+            style={{ background: showCameras ? '#2563eb' : '#1e2433', color: showCameras ? '#fff' : '#94a3b8', border: '1px solid #2d3748', borderRadius: 6, padding: '5px 14px', fontSize: 13, cursor: 'pointer' }}
+          >
+            {showCameras ? 'Hide cameras' : 'Show cameras'}
+          </button>
+        )}
         <button
           onClick={sweep}
           title="Manually trigger job dispatch now. This normally happens automatically — use it to start jobs on idle machines without waiting for the next cycle."
@@ -729,6 +753,7 @@ export default function Fleet() {
         >
           Sweep for Jobs
         </button>
+        </div>
       </div>
 
       {/* Offline-with-job banner */}
@@ -907,6 +932,7 @@ export default function Fleet() {
                 onDecommission={decommission}
                 onLinkJob={openLinkJobModal}
                 onOpenDetail={(id) => navigate(`/printers/${id}`)}
+                showCamera={showCameras}
               />
             ))}
           </div>

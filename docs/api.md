@@ -237,6 +237,24 @@ Proxies a live `GET /api/v1/status` call to the printer's PrusaLink API and retu
 }
 ```
 
+### `GET /api/printers/:id/camera/snapshot`
+
+Newest frame from the built-in camera of a Bambu A1/P1 printer (fork feature, see [camera.md](camera.md)). The first request opens the camera connection and waits up to 8 s for a frame; later requests return the cached frame if it is under 5 s old.
+
+Success: `200`, `Content-Type: image/jpeg`, `Cache-Control: no-store`, body is the JPEG.
+
+Errors:
+
+```json
+{ "error": "Camera not available: ECONNREFUSED" }
+```
+
+| Status | When |
+|---|---|
+| 400 | The printer is not of type `bambu`, or it has no `ip` or `api_key` (LAN access code) |
+| 404 | Printer not found |
+| 503 | No frame arrived in time; `error` gives the reason (connection refused, wrong access code, timeout) |
+
 ### `POST /api/printers/import`
 
 Bulk import from CSV. `Content-Type: multipart/form-data`, field name `file`.

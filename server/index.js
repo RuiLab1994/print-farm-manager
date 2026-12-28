@@ -39,6 +39,8 @@ app.use(express.json());
 
 // API routes
 app.use('/api/printers/:id/jobs', printerJobsRouter);
+// Bambu A1/P1 camera snapshots (fork feature, see docs/camera.md)
+app.use('/api/printers/:id/camera', require('./routes/camera')(db));
 app.use('/api/jobs',            jobsRouter);
 app.use('/api/backup',          backupRouter);
 app.use('/api/dashboard',       dashboardRouter);
