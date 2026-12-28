@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import i18n from './i18n/vite-plugin-i18n.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  // i18n runs first: it translates the UI to Italian at build time (UI_LANG=en keeps English).
+  plugins: [i18n(), react()],
   server: {
     port: 5173,
     // Vite's default (host unset) binds 127.0.0.1 only, which is unreachable through

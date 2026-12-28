@@ -2,6 +2,21 @@
 
 ---
 
+## 2026-12-28: Italian interface (fork)
+
+The farm operator reads Italian, not English. Rather than editing every page, which would conflict with every future update from the original project, the client is translated at build time by a small Vite plugin and a dictionary (`client/i18n/it.json`, about 700 entries). Pages render exactly the same components; only the text that reaches the screen goes through `__t()`, so comparisons and stored values in the code are untouched. Dates, times and numbers use the Italian format. Server messages shown in toasts, alerts and printer history are translated when the dictionary has them. `UI_LANG=en` builds the original English interface.
+
+Verified by building the client and rendering every page against the demo database (`DEMO_MODE=true`, `server/seed-demo.js`) in a headless browser, including a confirmation modal. No server code changed.
+
+### Changes
+- `client/i18n/vite-plugin-i18n.mjs` (new): build-time translation of JSX text, `__t()` wrapping of rendered expressions and text attributes, plural handling, Italian locale for `toLocale*String`.
+- `client/i18n/runtime.js` (new): `__t()`, exact phrases and `{}` patterns with nested translation, cached.
+- `client/i18n/it.json` (new): the Italian dictionary, including server error and event messages.
+- `client/i18n/extract.mjs`, `client/i18n/check-collisions.mjs` (new): list missing strings after an upstream merge; list keys that also appear in logic positions.
+- `client/vite.config.js`: registers the plugin before the React plugin.
+- `client/package.json`: `@babel/core` as an explicit devDependency (already present through the React plugin).
+- `docs/i18n.md` (new), `docs/README.md`: how the translation works and how to keep it complete.
+
 ## 2026-09-30: Print Queue page under Fleet
 
 The dispatch check on the Projects page explains one part at a time, and the Schedule page shows time rather than eligibility. Neither answers the question an operator asks walking the floor: "what is waiting, in what order, and which printers can take it?" The new Print Queue page (sidebar, indented under Fleet, at `/fleet/queue`) lists every open part of every active project in the scheduler's own order, with a tag for each printer that matches the part (model, group, loaded filament) coloured by whether it is ready, busy, or awaiting sign-off. `NEXT` marks a ready printer that would print this part on its next dispatch. A part with no matching printer shows why instead: no G-code, no active printer of that model, none in the allowed groups, or none with the required filament loaded.
