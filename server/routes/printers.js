@@ -97,7 +97,7 @@ module.exports = (db, scheduler = null) => {
     // Live AMS contents for Bambu printers (null until the printer has reported).
     if (printers.some(p => p.type === 'bambu')) {
       const { getAmsDetails } = require('../drivers/bambu');
-      for (const p of printers) if (p.type === 'bambu') p.ams = getAmsDetails(p);
+      for (const p of printers) if (p.type === 'bambu') p.ams = p.has_ams === 0 ? null : getAmsDetails(p);
     }
     res.json(printers);
   });
@@ -157,12 +157,14 @@ module.exports = (db, scheduler = null) => {
       return res.status(400).json({ error: `Unknown model "${model}". Add it in Settings → Printer Models first.` });
     }
     const { loaded_material, loaded_color } = req.body;
+    const hasAms = 'has_ams' in req.body ? parseHasAms(req.body.has_ams) : { ok: true, value: null };
+    if (!hasAms.ok) return res.status(400).json({ error: 'has_ams must be "auto", 1 or 0' });
     try {
       const result = db.prepare(`
-        INSERT INTO printers (name, ip, api_key, serial_number, group_name, type, model, loaded_material, loaded_color, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO printers (name, ip, api_key, serial_number, group_name, type, model, loaded_material, loaded_color, has_ams, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(name, ip, api_key || '', serial_number || '', group_name || null, printerType, normalized,
-             cleanFilament(loaded_material), cleanFilament(loaded_color), Date.now());
+             cleanFilament(loaded_material), cleanFilament(loaded_color), hasAms.value, Date.now());
       // Best-effort convenience: a failure here must never turn an already-
       // committed printer creation into a reported error.
       if (group_name && group_name.trim()) {
@@ -178,6 +180,15 @@ module.exports = (db, scheduler = null) => {
   });
 
   // PUT /api/printers/:id — update printer
+  // Fork (docs/ams.md): has_ams accepts "auto" / null (automatic), 1 / true, 0 / false.
+  // Returns { ok, value } where value is null, 1 or 0.
+  function parseHasAms(v) {
+    if (v === null || v === 'auto' || v === '') return { ok: true, value: null };
+    if (v === 1 || v === true || v === '1') return { ok: true, value: 1 };
+    if (v === 0 || v === false || v === '0') return { ok: true, value: 0 };
+    return { ok: false };
+  }
+
   router.put('/:id', (req, res) => {
     const printer = db.prepare('SELECT * FROM printers WHERE id = ?').get(req.params.id);
     if (!printer) return res.status(404).json({ error: 'Printer not found' });
@@ -189,6 +200,12 @@ module.exports = (db, scheduler = null) => {
       if (!normalized || !db.prepare('SELECT 1 FROM printer_models WHERE model_id = ?').get(normalized)) {
         return res.status(400).json({ error: `Unknown model "${model}". Add it in Settings → Printer Models first.` });
       }
+    }
+
+    let hasAms = { ok: true, value: printer.has_ams ?? null };
+    if ('has_ams' in req.body) {
+      hasAms = parseHasAms(req.body.has_ams);
+      if (!hasAms.ok) return res.status(400).json({ error: 'has_ams must be "auto", 1 or 0' });
     }
 
     // loaded_material / loaded_color: if key is present in body, use the value (even if empty → null to clear)
@@ -230,6 +247,11 @@ module.exports = (db, scheduler = null) => {
         WHERE id = ?
       `).run(name, ip, api_key, serial_number, group_name, type, normalized, is_held, decommission_note ?? null,
              newMaterial, newColor, req.params.id);
+      if ('has_ams' in req.body && hasAms.value !== (printer.has_ams ?? null)) {
+        db.prepare('UPDATE printers SET has_ams = ? WHERE id = ?').run(hasAms.value, req.params.id);
+        const label = v => (v === null ? 'auto' : v === 1 ? 'yes' : 'no');
+        events.insert(printer.id, 'info_changed', `AMS: ${label(printer.has_ams ?? null)} → ${label(hasAms.value)}`);
+      }
 
       // Best-effort convenience: a failure here must never turn an already-
       // committed printer update into a reported error.

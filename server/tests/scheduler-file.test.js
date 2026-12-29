@@ -62,6 +62,7 @@ function makeDb(gcodeFilepath) {
       model TEXT NOT NULL, type TEXT DEFAULT 'prusa',
       group_name TEXT, loaded_material TEXT, loaded_color TEXT,
       status TEXT DEFAULT 'IDLE', is_held INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1,
+      has_ams INTEGER,
       created_at INTEGER NOT NULL
     );
     CREATE TABLE projects (
@@ -485,5 +486,30 @@ describe('_dispatchToPrinter — stale-job grace window', () => {
     expect(printer.is_held).toBe(1);
     expect(notifications.add).toHaveBeenCalledTimes(1);
     expect(notifications.add.mock.calls[0][0]).toMatch(/stale job/);
+  });
+});
+
+
+// ─── has_ams (fork, docs/ams.md) ─────────────────────────────────────────────
+
+describe('_dispatchToPrinter: AMS slot and has_ams', () => {
+  function dbWithSlot(slot, hasAms) {
+    const file = createTestFile(`ams_${slot}_${hasAms}.3mf`);
+    const db = makeDb(path.basename(file));
+    db.prepare('UPDATE gcodes SET ams_slot = ?').run(slot);
+    db.prepare('UPDATE printers SET has_ams = ?').run(hasAms);
+    return db;
+  }
+
+  test('passes the G-code slot when has_ams is automatic', async () => {
+    const db = dbWithSlot(2, null);
+    await new JobScheduler(db, { on: () => {} })._dispatchToPrinter(fakePrinter);
+    expect(mockDriver.uploadAndPrint.mock.calls[0][3]).toEqual({ amsSlot: 2 });
+  });
+
+  test('uses the external spool when the printer is marked without AMS', async () => {
+    const db = dbWithSlot(2, 0);
+    await new JobScheduler(db, { on: () => {} })._dispatchToPrinter(fakePrinter);
+    expect(mockDriver.uploadAndPrint.mock.calls[0][3]).toEqual({ amsSlot: -1 });
   });
 });

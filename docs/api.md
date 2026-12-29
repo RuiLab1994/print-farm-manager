@@ -110,6 +110,8 @@ Changing `ip`, `api_key`, `serial_number`, or `type` drops the driver's cached c
 
 Changing `loaded_material`, `loaded_color`, `group_name`, or `model` triggers a scheduler sweep of idle printers, so an already-idle printer that now matches a waiting part is dispatched immediately (idle printers otherwise only ask for work when they transition into IDLE). `loaded_material` and `loaded_color` are trimmed; an empty or whitespace-only value clears the field.
 
+`has_ams` (fork, Bambu printers, see [ams.md](ams.md)) is also accepted here and on POST: `"auto"` or `null` (automatic: whatever the printer reports, the default), `1` (has an AMS) or `0` (no AMS: jobs print from the external spool whatever slot their G-code was uploaded with, and AMS contents are hidden). Any other value is a `400`. A change is logged as a printer event.
+
 Returns `404` if not found, `409` on name conflict.
 
 ### `DELETE /api/printers/:id`
@@ -245,11 +247,12 @@ Live AMS contents of one Bambu printer (fork feature, see [ams.md](ams.md)), fro
 
 ```json
 {
+  "has_ams": null,
   "connected": true,
   "ams": {
     "units": [
       { "id": 0, "humidity": "4", "trays": [
-        { "slot": 0, "tray": 0, "loaded": true,  "type": "PLA", "name": "PLA Basic", "color": "#FFD700", "remain": 80,   "active": true },
+        { "slot": 0, "tray": 0, "loaded": true,  "type": "PLA", "name": "PLA Basic", "preset": "GFA00", "color": "#FFD700", "remain": 80, "active": true },
         { "slot": 1, "tray": 1, "loaded": true,  "type": "PETG", "name": null,       "color": "#112233", "remain": null, "active": false },
         { "slot": 2, "tray": 2, "loaded": false, "type": null,  "name": null,        "color": null,      "remain": null, "active": false },
         { "slot": 3, "tray": 3, "loaded": false, "type": null,  "name": null,        "color": null,      "remain": null, "active": false }
@@ -260,12 +263,37 @@ Live AMS contents of one Bambu printer (fork feature, see [ams.md](ams.md)), fro
 }
 ```
 
-`slot` is `(ams_id * 4) + tray_id`, the same number a G-code's `ams_slot` uses. `remain` is the percentage left, reported only for Bambu RFID spools (`null` for other brands). `active` marks the tray the printer is feeding from now. `connected` is `false` (and `ams` `null`) until the printer has sent its first report.
+(`ams.external` and the other trays omitted.) The response also carries `filament_options`, the Generic presets a slot can be set to (`[{ "id": "GFL99", "name": "Generic PLA", "type": "PLA", "tempMin": 190, "tempMax": 240 }, ...]`, see `server/bambu-filaments.js`).
+
+`slot` is `(ams_id * 4) + tray_id`, the same number a G-code's `ams_slot` uses. `preset` is the filament profile id the printer stores for the tray (`tray_info_idx`). `remain` is the percentage left, reported only for Bambu RFID spools (`null` for other brands). `active` marks the tray the printer is feeding from now. `connected` is `false` (and `ams` `null`) until the printer has sent its first report. When the printer is marked without AMS (`has_ams: 0`), `ams` and `connected` are `null`.
 
 | Status | When |
 |---|---|
 | 400 | The printer is not of type `bambu` |
 | 404 | Printer not found |
+
+### `PUT /api/printers/:id/ams/slots/:slot`
+
+Sets the material and colour of one AMS tray on the printer (fork, see [ams.md](ams.md)), with the `ams_filament_setting` MQTT command, as Bambu Studio does. The printer stores the setting and reports it in its next push.
+
+```json
+{ "filament_id": "GFG99", "color": "#FFD700" }
+```
+
+Both fields are required. `filament_id` must be one of the `filament_options` ids; its type and nozzle temperature range are sent along. `slot` is 0 to 15 (the external spool cannot be set: its command is not documented). A printer event "AMS A3: Generic PETG #FFD700" is logged.
+
+Success: `202`
+
+```json
+{ "sent": true, "slot": 2, "filament_id": "GFG99", "type": "PETG", "color": "#FFD700" }
+```
+
+| Status | When |
+|---|---|
+| 400 | Not a Bambu printer, missing field, unknown `filament_id`, colour not `#RRGGBB`, slot out of range |
+| 404 | Printer not found |
+| 409 | The printer is marked without AMS, or the slot is the tray in use while the printer is PRINTING or PAUSED |
+| 503 | No live MQTT connection to the printer |
 
 ### `GET /api/printers/:id/camera/snapshot`
 

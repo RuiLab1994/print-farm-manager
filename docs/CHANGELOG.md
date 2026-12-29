@@ -2,6 +2,29 @@
 
 ---
 
+## 2026-12-29: AMS on or off per printer, and setting slot material and colour (fork)
+
+The operator wants to decide which printers have an AMS, and to set material and colour of each AMS slot from the farm page (spools of other brands have no chip, so the printer only knows what someone sets).
+
+**AMS setting per printer.** New column `printers.has_ams` (additive migration; `NULL` = automatic, `1` = yes, `0` = no), editable in Add Printer and in the printer page Edit form for Bambu printers. With "No", the AMS is hidden and every job is sent with the external spool, whatever slot its G-code was uploaded with, so one G-code serves printers with and without an AMS. The scheduler reads the value at upload time. Part counts, holds and candidate selection are unchanged.
+
+**Slot editing.** Clicking a slot on the printer page opens an editor: material from the Generic presets of Bambu Studio (filament id, type and temperature range taken from its official profiles) and a colour, with the filament library colours as quick picks. "Send to printer" issues the `ams_filament_setting` MQTT command (OpenBambuAPI mqtt.md); the printer reports the new tray and the card updates. The tray in use while printing is refused; every change is logged as a printer event. The external spool is not editable because its command is not documented.
+
+Implemented from protocol docs and Bambu Studio profiles; tested with mocked MQTT, route tests and a browser test of the editor with a faked endpoint. Not yet validated on hardware.
+
+### Changes
+- `server/db.js`: `printers.has_ams INTEGER` (additive).
+- `server/routes/printers.js`: `has_ams` on PUT (event logged) and POST; `GET /api/printers` hides `ams` when `has_ams = 0`.
+- `server/scheduler.js`: external spool (`amsSlot: -1`) for printers with `has_ams = 0`.
+- `server/drivers/bambu.js`: `setAmsFilament` (ams_filament_setting); `getAmsDetails` adds `preset`.
+- `server/bambu-filaments.js` (new): Generic presets from Bambu Studio profiles.
+- `server/routes/ams.js`: `has_ams` and `filament_options` in GET; `PUT /slots/:slot`.
+- `client/src/components/AmsView.jsx`: clickable slots, `SlotEditor`, AMS-off message.
+- `client/src/pages/PrinterDetail.jsx`, `client/src/pages/Settings.jsx`: AMS setting on edit and Add Printer.
+- `client/i18n/it.json`: Italian for the new text and errors.
+- Tests: `ams-route.test.js` (rewritten, 10 tests), `bambu-driver.test.js` (+2), `scheduler-file.test.js` (+2), `printers-filaments.test.js` (+5), `backup-restore.test.js` (has_ams round trip); `has_ams` added to the printers schema of the route tests that create printers.
+- `docs/ams.md`, `docs/api.md`.
+
 ## 2026-12-29: Sign-off count badge on the Printers menu entry (fork)
 
 The operator wants to notice, from any page, that a printer finished and is waiting for Set Ready before it can take the next job. The "Printers" entry in the sidebar (and in the mobile top bar) now shows a red circle with the number of printers awaiting sign-off, hidden when there are none. The rule is the same one the Dashboard "Awaiting Sign-off" counter uses (`is_held = 1` and status FINISHED, IDLE or STOPPED), so the two numbers always agree. The count is polled every 15 s and refreshed on every page change, so it drops as soon as the operator moves on after signing off.

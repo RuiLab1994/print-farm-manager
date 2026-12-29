@@ -142,7 +142,7 @@ export default function Settings() {
     }
   }
 
-  const [addForm, setAddForm] = useState({ name: '', ip: '', api_key: '', serial_number: '', model: '', group_name: '', type: 'prusa', loaded_material: '', loaded_color: '' });
+  const [addForm, setAddForm] = useState({ name: '', ip: '', api_key: '', serial_number: '', model: '', group_name: '', type: 'prusa', loaded_material: '', loaded_color: '', has_ams: 'auto' });
   const [addResult, setAddResult] = useState(null);
   const [addError, setAddError] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -178,12 +178,14 @@ export default function Settings() {
           type: addForm.type,
           loaded_material: addForm.loaded_material.trim() || null,
           loaded_color: addForm.loaded_color.trim() || null,
+          // Fork (docs/ams.md): only meaningful for Bambu printers.
+          ...(addForm.type === 'bambu' && { has_ams: addForm.has_ams }),
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Add failed');
       setAddResult(data);
-      setAddForm({ name: '', ip: '', api_key: '', serial_number: '', model: 'mk4s', group_name: '', type: 'prusa', loaded_material: '', loaded_color: '' });
+      setAddForm({ name: '', ip: '', api_key: '', serial_number: '', model: 'mk4s', group_name: '', type: 'prusa', loaded_material: '', loaded_color: '', has_ams: 'auto' });
     } catch (err) {
       setAddError(err.message);
     } finally {
@@ -912,6 +914,21 @@ export default function Settings() {
                   placeholder={addForm.type === 'bambu' || addForm.type === 'elegoo-centauri2' ? 'Ab12Cd' : 'xxxxxxxxxxxxxxxx'}
                   style={inputStyle}
                 />
+              </div>
+            )}
+            {addForm.type === 'bambu' && (
+              <div>
+                <label style={{ display: 'block', fontSize: 12, color: '#94a3b8', marginBottom: 4 }}>AMS</label>
+                <select
+                  value={addForm.has_ams}
+                  onChange={e => setAddForm(p => ({ ...p, has_ams: e.target.value }))}
+                  title="No AMS: jobs always print from the external spool"
+                  style={inputStyle}
+                >
+                  <option value="auto">Automatic (as the printer reports)</option>
+                  <option value="1">Yes</option>
+                  <option value="0">No (external spool)</option>
+                </select>
               </div>
             )}
             <div>

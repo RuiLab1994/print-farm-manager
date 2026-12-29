@@ -256,7 +256,7 @@ function trayColor(c) {
 
 // Contents of every AMS unit and the external spool, read from the cached MQTT state
 // (field names from OpenBambuAPI mqtt.md). Returns null until the printer has reported.
-//   { units: [{ id, humidity, trays: [{ slot, tray, loaded, type, name, color, remain, active }] }],
+//   { units: [{ id, humidity, trays: [{ slot, tray, loaded, type, name, preset, color, remain, active }] }],
 //     external: { slot: -1, loaded, type, name, color, remain: null, active } }
 //   slot   compound id (ams_id * 4) + tray_id, the number the scheduler's ams_slot uses
 //   remain percent left, only for Bambu RFID spools (tray_is_bbl_bits); null otherwise
@@ -282,6 +282,7 @@ function getAmsDetails(printer) {
         slot, tray: t, loaded,
         type:   loaded ? tray.tray_type : null,
         name:   loaded ? (tray.tray_sub_brands || null) : null,
+        preset: loaded ? (tray.tray_info_idx || null) : null, // filament profile id, e.g. GFL99
         color:  loaded ? trayColor(tray.tray_color) : null,
         remain: loaded && isBbl && remain >= 0 && remain <= 100 ? remain : null,
         active: activeNow === slot,
@@ -481,6 +482,38 @@ async function cancelJob(printer) {
   console.log(`[bambu] Job cancelled on ${printer.name}`);
 }
 
+// ─── AMS slot settings (fork) ─────────────────────────────────────────────────
+
+// Sets material and colour of one AMS tray on the printer, as Bambu Studio does, with
+// the ams_filament_setting command from OpenBambuAPI mqtt.md. The printer stores it and
+// reports the new tray in its next push, which is what the UI then shows.
+// options: { slot, trayInfoIdx, trayType, color ('#RRGGBB'), tempMin, tempMax }
+// Only AMS trays (slot 0-15); the external spool command is not documented.
+// Throws with err.code = 'NOT_CONNECTED' when there is no live MQTT connection.
+function setAmsFilament(printer, { slot, trayInfoIdx, trayType, color, tempMin, tempMax }) {
+  const conn = connections.get(printer.id);
+  if (!printer.serial_number || !conn?.connected) {
+    const err = new Error('printer not connected');
+    err.code = 'NOT_CONNECTED';
+    throw err;
+  }
+  const payload = {
+    print: {
+      sequence_id:     '0',
+      command:         'ams_filament_setting',
+      ams_id:          Math.floor(slot / 4),
+      tray_id:         slot % 4,
+      tray_info_idx:   trayInfoIdx,
+      tray_color:      color.replace('#', '').toUpperCase() + 'FF', // RRGGBBAA, alpha always FF
+      nozzle_temp_min: tempMin,
+      nozzle_temp_max: tempMax,
+      tray_type:       trayType,
+    },
+  };
+  conn.client.publish(`device/${printer.serial_number}/request`, JSON.stringify(payload));
+  console.log(`[bambu] ${printer.name}: AMS slot ${slot} set to ${trayType} ${color}`);
+}
+
 // ─── Check if printing ────────────────────────────────────────────────────────
 
 // Returns true if the printer is currently PRINTING or PAUSED.
@@ -489,4 +522,4 @@ async function checkIfPrinting(printer) {
   return status === 'PRINTING' || status === 'PAUSED';
 }
 
-module.exports = { getStatus, uploadAndPrint, cancelJob, checkIfPrinting, getAmsSlots, getAmsDetails, deleteFile, dropConnection };
+module.exports = { getStatus, uploadAndPrint, cancelJob, checkIfPrinting, getAmsSlots, getAmsDetails, setAmsFilament, deleteFile, dropConnection };

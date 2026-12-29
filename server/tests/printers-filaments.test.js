@@ -30,7 +30,8 @@ beforeAll(() => {
       serial_number     TEXT DEFAULT '',
       loaded_material   TEXT,
       loaded_color      TEXT,
-      created_at        INTEGER NOT NULL
+      created_at        INTEGER NOT NULL,
+      has_ams INTEGER
     );
     CREATE TABLE printer_events (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -256,5 +257,48 @@ describe('printer_groups auto-registration', () => {
     // this is the exact bug the registry exists to fix.
     expect(db.prepare('SELECT COUNT(*) AS c FROM printers WHERE group_name = ?').get('Rack Solo').c).toBe(0);
     expect(db.prepare('SELECT * FROM printer_groups WHERE name = ?').get('Rack Solo')).toBeTruthy();
+  });
+});
+
+// ─── has_ams (fork, docs/ams.md) ─────────────────────────────────────────────
+
+describe('PUT/POST /api/printers: has_ams', () => {
+  let printerId;
+  beforeAll(() => {
+    printerId = db.prepare(
+      "INSERT INTO printers (name, ip, api_key, model, is_active, created_at) VALUES ('AmsEdit', '10.0.0.9', '', 'mk4s', 1, ?)"
+    ).run(Date.now()).lastInsertRowid;
+  });
+
+  test('defaults to automatic (null)', () => {
+    expect(db.prepare('SELECT has_ams FROM printers WHERE id = ?').get(printerId).has_ams).toBeNull();
+  });
+
+  test('sets 0, 1 and back to automatic', async () => {
+    let res = await request(app).put(`/api/printers/${printerId}`).send({ has_ams: 0 });
+    expect(res.status).toBe(200);
+    expect(res.body.has_ams).toBe(0);
+    res = await request(app).put(`/api/printers/${printerId}`).send({ has_ams: 1 });
+    expect(res.body.has_ams).toBe(1);
+    res = await request(app).put(`/api/printers/${printerId}`).send({ has_ams: 'auto' });
+    expect(res.body.has_ams).toBeNull();
+  });
+
+  test('an edit without has_ams keeps it', async () => {
+    await request(app).put(`/api/printers/${printerId}`).send({ has_ams: 0 });
+    const res = await request(app).put(`/api/printers/${printerId}`).send({ loaded_material: 'PLA' });
+    expect(res.body.has_ams).toBe(0);
+  });
+
+  test('400 on an invalid value', async () => {
+    const res = await request(app).put(`/api/printers/${printerId}`).send({ has_ams: 'maybe' });
+    expect(res.status).toBe(400);
+  });
+
+  test('POST stores has_ams', async () => {
+    const res = await request(app).post('/api/printers')
+      .send({ name: 'NewNoAms', ip: '10.0.0.10', api_key: 'k', model: 'mk4s', has_ams: 0 });
+    expect(res.status).toBe(201);
+    expect(res.body.has_ams).toBe(0);
   });
 });

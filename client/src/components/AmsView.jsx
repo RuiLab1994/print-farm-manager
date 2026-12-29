@@ -28,7 +28,7 @@ function describe(label, t) {
   return `${label}: ${parts.join(', ')}`;
 }
 
-function Swatch({ label, t, compact }) {
+function Swatch({ label, t, compact, onEdit }) {
   const size = compact ? 18 : 54;
   const box = {
     width: size, height: size, borderRadius: compact ? 3 : 6, flex: '0 0 auto',
@@ -41,8 +41,17 @@ function Swatch({ label, t, compact }) {
   if (compact) {
     return <span title={describe(label, t)} style={box}>{t.active ? '▶' : ''}</span>;
   }
+  const Tag = onEdit ? 'button' : 'div';
   return (
-    <div title={describe(label, t)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, width: 74 }}>
+    <Tag
+      type={onEdit ? 'button' : undefined}
+      onClick={onEdit ? () => onEdit(label, t) : undefined}
+      title={onEdit ? `${describe(label, t)} (click to change)` : describe(label, t)}
+      style={{
+        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, width: 74,
+        background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: onEdit ? 'pointer' : 'default',
+      }}
+    >
       <div style={box}>{t.loaded ? t.type : ''}</div>
       <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>{label}</div>
       <div style={{ fontSize: 11, color: t.loaded ? '#94a3b8' : '#475569', textAlign: 'center', lineHeight: 1.25, minHeight: 28 }}>
@@ -50,11 +59,11 @@ function Swatch({ label, t, compact }) {
         {t.remain != null && <div style={{ color: '#7dd3fc' }}>{t.remain}%</div>}
       </div>
       {t.active && <div style={{ fontSize: 10, color: '#60a5fa', fontWeight: 700 }}>IN USE</div>}
-    </div>
+    </Tag>
   );
 }
 
-export default function AmsView({ ams, compact = false }) {
+export default function AmsView({ ams, compact = false, onEdit = null, editor = null }) {
   if (!ams) {
     return compact ? null : (
       <div style={{ fontSize: 13, color: '#64748b' }}>Waiting for the printer to report the AMS…</div>
@@ -85,8 +94,9 @@ export default function AmsView({ ams, compact = false }) {
         <div key={u.id}>
           <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>AMS {UNIT_LETTERS[u.id] || u.id + 1}</div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {u.trays.map(t => <Swatch key={t.slot} label={slotLabel(u.id, t.tray)} t={t} />)}
+            {u.trays.map(t => <Swatch key={t.slot} label={slotLabel(u.id, t.tray)} t={t} onEdit={onEdit} />)}
           </div>
+          {editor && editor.unitId === u.id && editor.node}
         </div>
       ))}
       {ext && ext.loaded && (
@@ -99,20 +109,147 @@ export default function AmsView({ ams, compact = false }) {
   );
 }
 
-// Self-refreshing panel for one printer (PrinterDetail). Polls every 10 s; errors
-// are swallowed like every background poll in this app.
+// Editor for one AMS slot: material preset (Bambu Studio "Generic" profiles) and colour.
+// Sends PUT /api/printers/:id/ams/slots/:slot; the printer stores the setting and reports it.
+function SlotEditor({ printerId, label, tray, options, libraryColors, onClose, onSent }) {
+  const initialPreset = options.find(o => o.id === tray.preset)
+    || options.find(o => o.type === tray.type && o.name.startsWith('Generic ' + tray.type))
+    || options.find(o => o.id === 'GFL99');
+  const [presetId, setPresetId] = useState(initialPreset ? initialPreset.id : '');
+  const [color, setColor] = useState(tray.color || '#FFFFFF');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/printers/${printerId}/ams/slots/${tray.slot}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filament_id: presetId, color }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setError(body.error || `Save failed (${res.status})`);
+        return;
+      }
+      onSent();
+    } catch (_) {
+      setError('Network error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const field = { background: '#0a0f1a', border: '1px solid #2d3748', borderRadius: 5, color: '#e2e8f0', padding: '6px 8px', fontSize: 13 };
+  return (
+    <div style={{ marginTop: 10, background: '#0a0f1a', border: '1px solid #2d3748', borderRadius: 6, padding: 12 }}>
+      <div style={{ fontSize: 13, fontWeight: 600, color: '#e2e8f0', marginBottom: 10 }}>Slot {label}</div>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#94a3b8' }}>
+          Material
+          <select value={presetId} onChange={e => setPresetId(e.target.value)} disabled={saving} style={{ ...field, cursor: 'pointer' }}>
+            {options.map(o => <option key={o.id} value={o.id}>{o.name} ({o.tempMin}-{o.tempMax} °C)</option>)}
+          </select>
+        </label>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#94a3b8' }}>
+          Color
+          <input type="color" value={color} onChange={e => setColor(e.target.value.toUpperCase())} disabled={saving}
+            style={{ width: 54, height: 32, padding: 0, border: '1px solid #2d3748', borderRadius: 5, background: 'none', cursor: 'pointer' }} />
+        </label>
+      </div>
+      {libraryColors.length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <div style={{ fontSize: 11, color: '#64748b', marginBottom: 4 }}>From the filament library</div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {libraryColors.map(c => (
+              <button key={c.id} type="button" onClick={() => setColor(c.hex_color.toUpperCase())} disabled={saving}
+                title={`${c.type_name} ${c.name}`}
+                style={{ width: 22, height: 22, borderRadius: 4, background: c.hex_color, cursor: 'pointer',
+                  border: color.toUpperCase() === c.hex_color.toUpperCase() ? '2px solid #60a5fa' : '1px solid #2d3748' }} />
+            ))}
+          </div>
+        </div>
+      )}
+      {error && <div style={{ marginTop: 10, fontSize: 12, color: '#fca5a5' }}>{error}</div>}
+      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <button type="button" onClick={save} disabled={saving || !presetId}
+          style={{ background: saving ? '#1e2433' : '#2563eb', color: saving ? '#475569' : '#fff', border: 'none', borderRadius: 5, padding: '6px 16px', fontSize: 13, fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer' }}>
+          {saving ? 'Sending…' : 'Send to printer'}
+        </button>
+        <button type="button" onClick={onClose} disabled={saving}
+          style={{ background: '#1e2433', color: '#94a3b8', border: 'none', borderRadius: 5, padding: '6px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Self-refreshing panel for one printer (PrinterDetail). Polls every 10 s; poll errors
+// are swallowed like every background poll in this app. Click a slot to change it.
 export function AmsPanel({ printerId }) {
   const [data, setData] = useState(null);
+  const [editing, setEditing] = useState(null); // { label, tray }
+  const [notice, setNotice] = useState(null);
+  const [libraryColors, setLibraryColors] = useState([]);
+
+  const load = () => fetch(`/api/printers/${printerId}/ams`)
+    .then(r => (r.ok ? r.json() : null))
+    .then(d => { if (d) setData(d); })
+    .catch(() => {});
+
   useEffect(() => {
-    let stopped = false;
-    const load = () => fetch(`/api/printers/${printerId}/ams`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => { if (!stopped && d) setData(d); })
-      .catch(() => {});
     load();
     const id = setInterval(load, 10000);
-    return () => { stopped = true; clearInterval(id); };
+    fetch('/api/filaments/colors').then(r => (r.ok ? r.json() : [])).then(list => {
+      if (Array.isArray(list)) setLibraryColors(list.filter(c => /^#[0-9a-fA-F]{6}$/.test(c.hex_color || '')));
+    }).catch(() => {});
+    return () => clearInterval(id);
   }, [printerId]);
+
   if (!data) return <div style={{ fontSize: 13, color: '#64748b' }}>Loading…</div>;
-  return <AmsView ams={data.ams} />;
+  if (data.has_ams === 0) {
+    return (
+      <div style={{ fontSize: 13, color: '#64748b' }}>
+        AMS turned off for this printer: jobs print from the external spool. Change it with Edit above.
+      </div>
+    );
+  }
+
+  const unitOf = slot => Math.floor(slot / 4);
+  const editor = editing && {
+    unitId: unitOf(editing.tray.slot),
+    node: (
+      <SlotEditor
+        key={editing.tray.slot}
+        printerId={printerId}
+        label={editing.label}
+        tray={editing.tray}
+        options={data.filament_options || []}
+        libraryColors={libraryColors}
+        onClose={() => setEditing(null)}
+        onSent={() => {
+          setEditing(null);
+          setNotice('Sent to the printer: the slot updates in a few seconds.');
+          setTimeout(() => { load(); setNotice(null); }, 4000);
+        }}
+      />
+    ),
+  };
+
+  return (
+    <div>
+      <AmsView
+        ams={data.ams}
+        onEdit={data.connected ? (label, tray) => { if (tray.slot >= 0) setEditing({ label, tray }); } : null}
+        editor={editor}
+      />
+      {notice && <div style={{ marginTop: 10, fontSize: 12, color: '#86efac' }}>{notice}</div>}
+      {data.connected && !editing && (
+        <div style={{ marginTop: 10, fontSize: 11, color: '#475569' }}>Click a slot to change material and color.</div>
+      )}
+    </div>
+  );
 }

@@ -398,11 +398,22 @@ class JobScheduler extends EventEmitter {
     const MAX_RETRIES = 2;
     let lastErr = null;
 
+    // Fork (docs/ams.md): a printer marked "no AMS" prints from the external spool,
+    // whatever slot the G-code was uploaded with. Read from the DB at upload time so an
+    // edit made while the job was queued is honoured. NULL (automatic) and 1 keep the slot.
+    let hasAms = null;
+    try {
+      hasAms = this.db.prepare('SELECT has_ams FROM printers WHERE id = ?').get(printer.id)?.has_ams ?? null;
+    } catch (_) {
+      // Only a schema without the column (minimal test schemas) gets here: treat as automatic.
+    }
+    const amsSlot = hasAms === 0 ? -1 : candidate.ams_slot;
+
     this._activeUploads.add(printer.id);
     try {
       for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt++) {
         try {
-          await driver.uploadAndPrint(printer, gcodeFullPath, candidate.filename, { amsSlot: candidate.ams_slot });
+          await driver.uploadAndPrint(printer, gcodeFullPath, candidate.filename, { amsSlot });
           lastErr = null;
           break;
         } catch (err) {

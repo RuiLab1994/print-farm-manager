@@ -447,3 +447,24 @@ describe('getAmsDetails', () => {
     expect(bambu.getAmsDetails(printer).external).toMatchObject({ loaded: true, type: 'PETG', color: '#AABBCC', active: true });
   });
 });
+
+// ─── setAmsFilament (fork) ─────────────────────────────────────────────────────
+
+describe('setAmsFilament', () => {
+  test('publishes ams_filament_setting with the documented fields', () => {
+    const printer = nextPrinter();
+    bambu.getStatus(printer); // connect
+    bambu.setAmsFilament(printer, { slot: 5, trayInfoIdx: 'GFL99', trayType: 'PLA', color: '#ffd700', tempMin: 190, tempMax: 240 });
+    expect(findPayload('ams_filament_setting')).toEqual({
+      sequence_id: '0', command: 'ams_filament_setting', ams_id: 1, tray_id: 1,
+      tray_info_idx: 'GFL99', tray_color: 'FFD700FF', nozzle_temp_min: 190, nozzle_temp_max: 240, tray_type: 'PLA',
+    });
+    expect(mockPublish.mock.calls.find(c => c[1].includes('ams_filament_setting'))[0])
+      .toBe(`device/${printer.serial_number}/request`);
+  });
+
+  test('throws NOT_CONNECTED without a connection', () => {
+    expect(() => bambu.setAmsFilament(nextPrinter(), { slot: 0, trayInfoIdx: 'GFL99', trayType: 'PLA', color: '#000000', tempMin: 190, tempMax: 240 }))
+      .toThrow(expect.objectContaining({ code: 'NOT_CONNECTED' }));
+  });
+});

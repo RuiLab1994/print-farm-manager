@@ -193,6 +193,7 @@ export default function PrinterDetail() {
       model: printer.model || '',
       loaded_material: printer.loaded_material || '',
       loaded_color: printer.loaded_color || '',
+      has_ams: printer.has_ams == null ? 'auto' : String(printer.has_ams),
     });
     setDetailsError(null);
     setEditingDetails(true);
@@ -221,6 +222,7 @@ export default function PrinterDetail() {
           model: detailsDraft.model,
           loaded_material: detailsDraft.loaded_material.trim() || null,
           loaded_color: detailsDraft.loaded_color.trim() || null,
+          ...(printer.type === 'bambu' && { has_ams: detailsDraft.has_ams }),
         }),
       });
       if (!res.ok) {
@@ -379,6 +381,22 @@ export default function PrinterDetail() {
                   {groups.map(g => <option key={g} value={g} />)}
                 </datalist>
               </label>
+              {printer.type === 'bambu' && (
+                <label style={detailLabelStyle}>
+                  AMS
+                  <select
+                    value={detailsDraft.has_ams}
+                    onChange={e => setDetailsDraft(d => ({ ...d, has_ams: e.target.value }))}
+                    disabled={savingDetails}
+                    title="No AMS: jobs always print from the external spool"
+                    style={{ ...detailInputStyle, cursor: 'pointer' }}
+                  >
+                    <option value="auto">Automatic (as the printer reports)</option>
+                    <option value="1">Yes</option>
+                    <option value="0">No (external spool)</option>
+                  </select>
+                </label>
+              )}
               <label style={detailLabelStyle}>
                 Serial Number
                 <input
@@ -471,6 +489,9 @@ export default function PrinterDetail() {
             {printer.type && printer.type !== 'prusa' && (
               <span>Connector: <span style={{ color: '#94a3b8' }}>{printer.type}</span></span>
             )}
+            {printer.type === 'bambu' && (
+              <span>AMS: <span style={{ color: '#94a3b8' }}>{printer.has_ams == null ? 'Automatic' : printer.has_ams === 1 ? 'Yes' : 'No (external spool)'}</span></span>
+            )}
             {(printer.loaded_material || printer.loaded_color) && (
               <span>
                 Loaded:{' '}
@@ -530,7 +551,7 @@ export default function PrinterDetail() {
           borderRadius: 8, padding: '14px 18px', marginBottom: 24,
         }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 10 }}>AMS</div>
-          <AmsPanel printerId={printer.id} />
+          <AmsPanel printerId={printer.id} key={printer.has_ams ?? 'auto'} />
         </div>
       )}
 

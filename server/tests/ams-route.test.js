@@ -1,41 +1,96 @@
-// Tests for GET /api/printers/:id/ams (driver state faked through the factory argument).
+// Tests for GET /api/printers/:id/ams and PUT /api/printers/:id/ams/slots/:slot
+// (fork, docs/ams.md). The driver and the event log are faked through the factory.
 
 const request  = require('supertest');
 const express  = require('express');
 const Database = require('better-sqlite3');
 
-let db, app, fake;
+let db, app, driver, events;
+
+const amsState = (activeSlot = null) => ({
+  units: [{ id: 0, humidity: '4', trays: [0, 1, 2, 3].map(i => ({ slot: i, tray: i, loaded: true, type: 'PLA', active: i === activeSlot })) }],
+  external: { slot: -1, loaded: false },
+});
 
 beforeEach(() => {
   db = new Database(':memory:');
-  db.exec(`CREATE TABLE printers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, ip TEXT, type TEXT);`);
+  db.exec(`CREATE TABLE printers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, ip TEXT, type TEXT,
+    status TEXT DEFAULT 'IDLE', serial_number TEXT DEFAULT 'SN1', has_ams INTEGER);`);
   db.prepare("INSERT INTO printers (name, ip, type) VALUES ('P1S_01', '1.2.3.4', 'bambu')").run();
   db.prepare("INSERT INTO printers (name, ip, type) VALUES ('MK4S_01', '1.2.3.5', 'prusa')").run();
-  fake = jest.fn();
+  db.prepare("INSERT INTO printers (name, ip, type, has_ams) VALUES ('P1S_02', '1.2.3.6', 'bambu', 0)").run();
+  driver = { getAmsDetails: jest.fn(() => amsState()), setAmsFilament: jest.fn() };
+  events = { insert: jest.fn() };
   app = express();
-  app.use('/api/printers/:id/ams', require('../routes/ams')(db, fake));
+  app.use(express.json());
+  app.use('/api/printers/:id/ams', require('../routes/ams')(db, driver, events));
 });
 
-test('returns the AMS contents of a Bambu printer', async () => {
-  const ams = { units: [{ id: 0, humidity: '4', trays: [] }], external: { slot: -1, loaded: false } };
-  fake.mockReturnValue(ams);
-  const res = await request(app).get('/api/printers/1/ams');
-  expect(res.status).toBe(200);
-  expect(res.body).toEqual({ connected: true, ams });
+describe('GET /api/printers/:id/ams', () => {
+  test('returns contents, has_ams and the filament options', async () => {
+    const res = await request(app).get('/api/printers/1/ams');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ has_ams: null, connected: true, ams: amsState() });
+    expect(res.body.filament_options).toContainEqual(expect.objectContaining({ id: 'GFL99', type: 'PLA', tempMin: 190, tempMax: 240 }));
+  });
+
+  test('connected false while the printer has not reported', async () => {
+    driver.getAmsDetails.mockReturnValue(null);
+    const res = await request(app).get('/api/printers/1/ams');
+    expect(res.body).toMatchObject({ connected: false, ams: null });
+  });
+
+  test('no AMS data when the printer is marked without AMS', async () => {
+    const res = await request(app).get('/api/printers/3/ams');
+    expect(res.body).toMatchObject({ has_ams: 0, ams: null });
+    expect(driver.getAmsDetails).not.toHaveBeenCalled();
+  });
+
+  test('400 for a non-Bambu printer, 404 for an unknown one', async () => {
+    expect((await request(app).get('/api/printers/2/ams')).status).toBe(400);
+    expect((await request(app).get('/api/printers/9/ams')).status).toBe(404);
+  });
 });
 
-test('connected false while the printer has not reported', async () => {
-  fake.mockReturnValue(null);
-  const res = await request(app).get('/api/printers/1/ams');
-  expect(res.body).toEqual({ connected: false, ams: null });
-});
+describe('PUT /api/printers/:id/ams/slots/:slot', () => {
+  test('sends the preset and colour to the printer and logs an event', async () => {
+    const res = await request(app).put('/api/printers/1/ams/slots/2').send({ filament_id: 'GFG99', color: 'ffd700' });
+    expect(res.status).toBe(202);
+    expect(driver.setAmsFilament).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), {
+      slot: 2, trayInfoIdx: 'GFG99', trayType: 'PETG', color: '#FFD700', tempMin: 220, tempMax: 270,
+    });
+    expect(events.insert).toHaveBeenCalledWith(1, 'info_changed', 'AMS A3: Generic PETG #FFD700');
+  });
 
-test('400 for a non-Bambu printer', async () => {
-  const res = await request(app).get('/api/printers/2/ams');
-  expect(res.status).toBe(400);
-});
+  test('400 on missing fields, unknown filament, bad colour or slot', async () => {
+    expect((await request(app).put('/api/printers/1/ams/slots/0').send({})).body.error).toBe('filament_id, color required');
+    expect((await request(app).put('/api/printers/1/ams/slots/0').send({ filament_id: 'NOPE', color: '#000000' })).status).toBe(400);
+    expect((await request(app).put('/api/printers/1/ams/slots/0').send({ filament_id: 'GFL99', color: 'red' })).status).toBe(400);
+    expect((await request(app).put('/api/printers/1/ams/slots/16').send({ filament_id: 'GFL99', color: '#000000' })).status).toBe(400);
+    expect(driver.setAmsFilament).not.toHaveBeenCalled();
+  });
 
-test('404 for an unknown printer', async () => {
-  const res = await request(app).get('/api/printers/9/ams');
-  expect(res.status).toBe(404);
+  test('409 for the tray in use during a print', async () => {
+    db.prepare("UPDATE printers SET status = 'PRINTING' WHERE id = 1").run();
+    driver.getAmsDetails.mockReturnValue(amsState(1));
+    const res = await request(app).put('/api/printers/1/ams/slots/1').send({ filament_id: 'GFL99', color: '#000000' });
+    expect(res.status).toBe(409);
+    // another tray during the same print is fine
+    expect((await request(app).put('/api/printers/1/ams/slots/0').send({ filament_id: 'GFL99', color: '#000000' })).status).toBe(202);
+  });
+
+  test('409 when the printer is marked without AMS', async () => {
+    expect((await request(app).put('/api/printers/3/ams/slots/0').send({ filament_id: 'GFL99', color: '#000000' })).status).toBe(409);
+  });
+
+  test('503 when the printer is not connected', async () => {
+    driver.setAmsFilament.mockImplementation(() => { throw Object.assign(new Error('x'), { code: 'NOT_CONNECTED' }); });
+    const res = await request(app).put('/api/printers/1/ams/slots/0').send({ filament_id: 'GFL99', color: '#000000' });
+    expect(res.status).toBe(503);
+    expect(events.insert).not.toHaveBeenCalled();
+  });
+
+  test('404 for an unknown printer', async () => {
+    expect((await request(app).put('/api/printers/9/ams/slots/0').send({ filament_id: 'GFL99', color: '#000000' })).status).toBe(404);
+  });
 });

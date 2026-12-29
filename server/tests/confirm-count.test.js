@@ -30,7 +30,8 @@ beforeEach(() => {
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, ip TEXT NOT NULL DEFAULT '',
       api_key TEXT NOT NULL DEFAULT '', group_name TEXT, type TEXT DEFAULT 'prusa', model TEXT NOT NULL DEFAULT 'mk4s',
       status TEXT DEFAULT 'FINISHED', is_held INTEGER DEFAULT 1, is_active INTEGER DEFAULT 1,
-      decommissioned_at INTEGER, decommission_note TEXT, created_at INTEGER NOT NULL
+      decommissioned_at INTEGER, decommission_note TEXT, created_at INTEGER NOT NULL,
+      has_ams INTEGER
     );
     CREATE TABLE projects (
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, status TEXT DEFAULT 'active',

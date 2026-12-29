@@ -36,7 +36,8 @@ beforeEach(() => {
       group_name TEXT, type TEXT DEFAULT 'prusa', model TEXT NOT NULL,
       status TEXT DEFAULT 'IDLE', is_held INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1,
       decommissioned_at INTEGER, decommission_note TEXT, serial_number TEXT DEFAULT '',
-      loaded_material TEXT, loaded_color TEXT, created_at INTEGER NOT NULL
+      loaded_material TEXT, loaded_color TEXT, created_at INTEGER NOT NULL,
+      has_ams INTEGER
     );
     CREATE TABLE printer_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT, printer_id INTEGER NOT NULL,

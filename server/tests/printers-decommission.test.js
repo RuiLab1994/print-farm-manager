@@ -28,7 +28,8 @@ beforeAll(() => {
       decommissioned_at INTEGER,
       decommission_note TEXT,
       serial_number    TEXT DEFAULT '',
-      created_at       INTEGER NOT NULL
+      created_at       INTEGER NOT NULL,
+      has_ams INTEGER
     );
     CREATE TABLE projects (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

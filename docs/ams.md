@@ -2,7 +2,28 @@
 
 Shows what is loaded in every AMS slot of each Bambu printer: material, spool name, colour, the percentage left (Bambu RFID spools only) and the tray in use. It appears as a row of colour squares on every Bambu card in Fleet, and as an "AMS" card with details on the printer page.
 
-This is display only. Dispatch still uses the single `ams_slot` chosen when a G-code is uploaded, and the operator-set loaded material and colour; nothing here changes which printer or slot a job goes to.
+Dispatch still uses the single `ams_slot` chosen when a G-code is uploaded, and the operator-set loaded material and colour, with one exception: a printer marked **without AMS** prints from the external spool (see below).
+
+## Printer with or without AMS
+
+Each Bambu printer has an **AMS** setting (Add Printer in Settings, or Edit on the printer page), stored in `printers.has_ams`:
+
+| Value | Meaning |
+|---|---|
+| Automatic (`NULL`, default) | Whatever the printer reports. Dispatch sends the G-code's slot. |
+| Yes (`1`) | Same as automatic today; records that the printer is meant to have an AMS. |
+| No (`0`) | AMS hidden on Fleet and on the printer page; every job is sent with the external spool (`amsSlot: -1`, so `use_ams: false`), whatever slot its G-code was uploaded with. Read at upload time in `scheduler._executeUpload`. |
+
+So the same G-code can run on printers with and without an AMS.
+
+## Changing a slot
+
+On the printer page, click a slot in the AMS card, choose a material and a colour, and press "Send to printer". The server sends the `ams_filament_setting` command (OpenBambuAPI mqtt.md) with:
+
+- `tray_info_idx`, `tray_type` and the nozzle temperature range of the chosen **Generic** preset. The list (`server/bambu-filaments.js`) is taken from Bambu Studio's official profiles (`resources/profiles/BBL/filament/Generic * @base.json`, filament_id, filament_type and temperature range resolved through `inherits`). Generic presets are the right choice for spools of other brands; Bambu RFID spools set themselves.
+- `tray_color` as `RRGGBBFF`. Colours of the filament library that have a hex value are offered as quick picks.
+
+The printer stores the setting and reports it; the card shows it within a few seconds. Refused: the tray in use while printing or paused (409), a printer marked without AMS (409), a printer that is not connected (503). The external spool cannot be set from here because its command is not in the protocol documentation. Each change is logged in the printer's event history.
 
 ## Where the data comes from
 
@@ -24,9 +45,13 @@ Spools from other brands have no chip: material and colour appear only if they w
 
 | File | Role |
 |---|---|
-| `server/drivers/bambu.js` | `mergeAms`, `getAmsDetails` |
+| `server/drivers/bambu.js` | `mergeAms`, `getAmsDetails`, `setAmsFilament` |
+| `server/bambu-filaments.js` | Generic filament presets from Bambu Studio |
+| `server/scheduler.js` | external spool for printers with `has_ams = 0` |
 | `server/routes/printers.js` | `GET /api/printers` adds `ams` to Bambu printers |
-| `server/routes/ams.js` | `GET /api/printers/:id/ams` |
-| `client/src/components/AmsView.jsx` | compact row for Fleet cards; detailed view and self-refreshing `AmsPanel` (10 s) for the printer page |
+| `server/routes/ams.js` | `GET /api/printers/:id/ams`, `PUT /api/printers/:id/ams/slots/:slot` |
+| `server/routes/printers.js` (PUT/POST) | `has_ams` |
+| `client/src/components/AmsView.jsx` | compact row for Fleet cards; detailed view, slot editor and self-refreshing `AmsPanel` (10 s) for the printer page |
+| `client/src/pages/PrinterDetail.jsx`, `client/src/pages/Settings.jsx` | AMS setting on edit and Add Printer |
 
-Implemented from the protocol docs with mocked MQTT tests, and checked on a real P1S with one AMS on 2026-12-28 (four slots, one empty, tray in use shown).
+Display: implemented from the protocol docs with mocked MQTT tests, and checked on a real P1S with one AMS on 2026-12-28 (four slots, one empty, tray in use shown). Slot changes and the AMS setting: implemented from the protocol docs and Bambu Studio profiles, tested with mocks and a browser test of the editor; **not yet validated on hardware**.
