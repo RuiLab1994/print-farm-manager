@@ -35,9 +35,17 @@ matches. What the fork adds is where those two values come from.
   `tray_type` of `print.ams.ams[].tray[]` and `print.vt_tray` (OpenBambuAPI `mqtt.md`),
   through the driver's `getAmsDetails`. Empty trays are left out. `NULL` while the printer
   is not reporting.
-- The slot a job uses is fixed, so the match looks at that slot only: the external spool
-  when the printer is set to "no AMS", otherwise the G-code's AMS slot, or the external
-  spool when the G-code has none (same rule as the dispatch payload).
+- No AMS slot is chosen at upload (the upload form asks only for the material, "From the
+  file" by default). A printer set to "no AMS" matches only on its external spool; any
+  other printer matches when any of its slots holds the material.
+- At dispatch `server/ams-slot.js` (`chooseAmsSlot`) picks the spool: external for "no
+  AMS"; otherwise the tray in use if it holds the material (no spool change), else the
+  lowest AMS slot holding it, else the external spool if that holds it. Files without a
+  material, or a printer without a live report, keep the slot stored on the G-code
+  (uploads made before this change), else the external spool. If the spool was swapped
+  between choosing the job and sending it and nothing holds the material any more, the
+  job row is cancelled and nothing is sent.
+- Colour is not used to choose between two slots with the same material.
 - When the printer reports, its report is the truth and the manual "loaded material" on
   the printer page is ignored. An empty or unreported slot matches no requirement, so a
   missing value blocks the job instead of wasting filament. Without a report (other
@@ -55,7 +63,7 @@ matches. What the fork adds is where those two values come from.
   printer list now shows the material each printer would feed for that G-code.
 - `server/poller.js`: `_syncLiveFilaments`.
 - `server/schedule-state.js`: the schedule fingerprint includes `has_ams`,
-  `live_filaments` and the G-code `ams_slot`.
+  and `live_filaments`.
 
 ## Limits
 

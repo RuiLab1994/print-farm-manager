@@ -62,7 +62,7 @@ function makeDb(gcodeFilepath) {
       model TEXT NOT NULL, type TEXT DEFAULT 'prusa',
       group_name TEXT, loaded_material TEXT, loaded_color TEXT,
       status TEXT DEFAULT 'IDLE', is_held INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1,
-      has_ams INTEGER, manual_print INTEGER DEFAULT 0,
+      has_ams INTEGER, manual_print INTEGER DEFAULT 0, live_filaments TEXT,
       created_at INTEGER NOT NULL
     );
     CREATE TABLE projects (
@@ -511,6 +511,27 @@ describe('_dispatchToPrinter: AMS slot and has_ams', () => {
     const db = dbWithSlot(2, 0);
     await new JobScheduler(db, { on: () => {} })._dispatchToPrinter(fakePrinter);
     expect(mockDriver.uploadAndPrint.mock.calls[0][3]).toEqual({ amsSlot: -1 });
+  });
+
+  // Fork (docs/material-check.md): files carry a material, not a slot.
+  test('picks the AMS slot that holds the file material', async () => {
+    const db = dbWithSlot(null, null);
+    db.prepare("UPDATE gcodes SET required_material = 'PLA'").run();
+    db.prepare(`UPDATE printers SET live_filaments = '{"0":"PETG","1":"PETG","3":"PLA","-1":"PLA"}'`).run();
+    await new JobScheduler(db, { on: () => {} })._dispatchToPrinter(fakePrinter);
+    expect(mockDriver.uploadAndPrint.mock.calls[0][3]).toEqual({ amsSlot: 3 });
+  });
+
+  test('does not send the job when no spool holds the material any more', async () => {
+    const db = dbWithSlot(null, null);
+    db.prepare("UPDATE gcodes SET required_material = 'PLA'").run();
+    db.prepare(`UPDATE printers SET live_filaments = '{"0":"PLA"}'`).run();
+    const scheduler = new JobScheduler(db, { on: () => {} });
+    const reservation = scheduler._reserveJob(fakePrinter);
+    db.prepare(`UPDATE printers SET live_filaments = '{"0":"PETG"}'`).run(); // spool swapped
+    await scheduler._executeUpload(fakePrinter, reservation);
+    expect(mockDriver.uploadAndPrint).not.toHaveBeenCalled();
+    expect(db.prepare('SELECT status FROM jobs').get().status).toBe('cancelled');
   });
 });
 

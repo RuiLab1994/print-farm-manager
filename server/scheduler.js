@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { getDriver } = require('./drivers');
 const { candidateSql, SCHEDULER_COLUMNS, materialBinds, printerMaterialColumns } = require('./candidate-query');
+const { chooseAmsSlot } = require('./ams-slot');
 const notifications = require('./notifications');
 const events = require('./events');
 const partLedger = require('./partLedger');
@@ -427,16 +428,38 @@ class JobScheduler extends EventEmitter {
     const MAX_RETRIES = 2;
     let lastErr = null;
 
-    // Fork (docs/ams.md): a printer marked "no AMS" prints from the external spool,
-    // whatever slot the G-code was uploaded with. Read from the DB at upload time so an
-    // edit made while the job was queued is honoured. NULL (automatic) and 1 keep the slot.
+    // Fork (docs/ams.md, docs/material-check.md): pick the spool. A printer marked "no
+    // AMS" prints from the external spool; otherwise the slot holding the file's material
+    // (server/ams-slot.js). Read from the DB at upload time so an edit or spool change
+    // made while the job was queued is honoured.
     let hasAms = null;
+    let liveFilaments = null;
     try {
-      hasAms = this.db.prepare('SELECT has_ams FROM printers WHERE id = ?').get(printer.id)?.has_ams ?? null;
+      const row = this.db.prepare('SELECT has_ams FROM printers WHERE id = ?').get(printer.id);
+      hasAms = row?.has_ams ?? null;
+      liveFilaments = this.db.prepare('SELECT live_filaments FROM printers WHERE id = ?').get(printer.id)?.live_filaments ?? null;
     } catch (_) {
-      // Only a schema without the column (minimal test schemas) gets here: treat as automatic.
+      // Only a schema without the columns (minimal test schemas) gets here: treat as automatic.
     }
-    const amsSlot = hasAms === 0 ? -1 : candidate.ams_slot;
+    let activeSlot = null;
+    try {
+      const details = typeof driver.getAmsDetails === 'function' ? driver.getAmsDetails(printer) : null;
+      for (const u of details?.units || []) for (const t of u.trays || []) if (t.active) activeSlot = t.slot;
+    } catch (_) { activeSlot = null; }
+    const amsSlot = chooseAmsSlot({
+      hasAms, liveFilaments, activeSlot,
+      requiredMaterial: candidate.required_material ?? null,
+      gcodeSlot: candidate.ams_slot ?? null,
+    });
+    if (amsSlot === null) {
+      // The spool changed between the candidate query and now: nothing on the printer
+      // holds the file's material any more. Do not send it; the job row is released.
+      console.warn(`[scheduler] ${printer.name}: no spool holds ${candidate.required_material} any more, job ${jobId} not sent`);
+      this.db.prepare("UPDATE jobs SET status = 'cancelled', finished_at = ? WHERE id = ? AND status = 'uploading'")
+        .run(Date.now(), jobId);
+      return;
+    }
+    console.log(`[scheduler] ${printer.name}: feeding from ${amsSlot === -1 ? 'the external spool' : `AMS slot ${amsSlot}`}`);
 
     this._activeUploads.add(printer.id);
     try {

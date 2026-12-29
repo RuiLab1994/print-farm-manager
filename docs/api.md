@@ -759,7 +759,7 @@ Upload a G-code file and create a DB record. `Content-Type: multipart/form-data`
 - `printer_model` (required) — must be a registered model ID
 - `est_print_secs` (optional): per-plate print time in seconds; used only as a fallback, see "Estimates read from the file" below
 - `material_grams` (optional): per-plate material weight in grams; same fallback rule
-- `ams_slot` (optional) — Bambu only
+- `ams_slot` (optional), Bambu only. Fork: no longer sent by the web app, which uploads the material instead; dispatch picks the slot holding the material (see [material-check.md](material-check.md)) and only falls back to this value for a G-code without a required material
 - `allowed_groups` (optional): JSON array string e.g. `'["Rack A","Rack B"]'`; restricts dispatch to printers in one of these groups. Omitted or empty means unrestricted at the G-code level (falls back to the project's `allowed_groups`, if any; see `PUT /api/projects/:id/groups`)
 - `required_material` / `required_color` (optional): overrides the project's defaults for this G-code specifically. Fork: when `required_material` is omitted or empty, the material the file was sliced for (Bambu/Orca `.3mf` `slice_info.config`, or the `; filament_type =` G-code comment) is used instead, if the file names exactly one. See [material-check.md](material-check.md)
 

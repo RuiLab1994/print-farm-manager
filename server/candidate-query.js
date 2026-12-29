@@ -25,12 +25,12 @@
 // values from materialBinds(printer), then loaded color, then one parameter per excluded
 // part id.
 //
-// Fork (docs/material-check.md): the material a job will actually be fed from. A Bambu
-// printer reports what is in each slot (printers.live_filaments, kept by the poller), and
-// the slot a job uses is fixed: the external spool (-1) when the printer is set to no AMS,
-// otherwise the G-code's ams_slot, or the external spool when that is empty (the same rule
-// as _dispatchToPrinter). When the printer reports, its report is the truth and the
-// manual loaded_material is ignored; an empty or unknown slot matches no requirement.
+// Fork (docs/material-check.md): does the printer hold the material the file needs? A
+// Bambu printer reports what is in each slot (printers.live_filaments, kept by the
+// poller). Set to no AMS, only its external spool (-1) counts; otherwise any slot does,
+// because the slot is picked at dispatch by material (server/ams-slot.js), not stored on
+// the G-code. When the printer reports, its report is the truth and the manual
+// loaded_material is ignored; nothing holding the material matches no requirement.
 // Without a report, the manual loaded_material is used as before. Comparison ignores case.
 function materialBinds(printer) {
   const live = printer.live_filaments || null;
@@ -39,21 +39,29 @@ function materialBinds(printer) {
 }
 
 // JS twin of the material expression below, for GET /api/parts/:id/dispatch-status.
-function effectiveMaterial(printer, gcodeAmsSlot) {
+// The materials a printer can feed a job from (upper-cased live report, or the manual
+// value as typed).
+function availableMaterials(printer) {
   if (printer.live_filaments) {
     let map = null;
     try { map = JSON.parse(printer.live_filaments); } catch (_) { map = null; }
-    if (!map) return null;
-    const slot = printer.has_ams === 0 ? -1 : (gcodeAmsSlot ?? -1);
-    return map[String(slot)] ?? null;
+    if (!map) return [];
+    if (printer.has_ams === 0) return map['-1'] ? [map['-1']] : [];
+    return [...new Set(Object.values(map).filter(Boolean))];
   }
-  return printer.loaded_material ?? null;
+  return printer.loaded_material ? [printer.loaded_material] : [];
 }
 
-function materialMatches(required, printer, gcodeAmsSlot) {
+// Display text for the dispatch-status printer list.
+function effectiveMaterial(printer) {
+  const list = availableMaterials(printer);
+  return list.length ? list.join(', ') : null;
+}
+
+function materialMatches(required, printer) {
   if (!required) return true;
-  const have = effectiveMaterial(printer, gcodeAmsSlot);
-  return have != null && String(have).toUpperCase() === String(required).toUpperCase();
+  const want = String(required).toUpperCase();
+  return availableMaterials(printer).some(m => String(m).toUpperCase() === want);
 }
 
 // Which printer columns to SELECT for materialBinds; installs and test schemas without
@@ -81,10 +89,11 @@ ${selectColumns}
             SELECT 1 FROM json_each(COALESCE(gcodes.allowed_groups, projects.allowed_groups)) WHERE value = ?
           ))
           AND (COALESCE(gcodes.required_material, projects.required_material) IS NULL
-               OR UPPER(COALESCE(gcodes.required_material, projects.required_material)) = UPPER(
-                    CASE WHEN ? IS NOT NULL
-                      THEN json_extract(?, '$."' || (CASE WHEN ? = 0 THEN -1 ELSE COALESCE(gcodes.ams_slot, -1) END) || '"')
-                      ELSE ? END))
+               OR CASE WHEN ? IS NOT NULL
+                    THEN EXISTS (SELECT 1 FROM json_each(?) AS slot
+                                 WHERE (? <> 0 OR slot.key = '-1')
+                                   AND UPPER(slot.value) = UPPER(COALESCE(gcodes.required_material, projects.required_material)))
+                    ELSE UPPER(?) = UPPER(COALESCE(gcodes.required_material, projects.required_material)) END)
           AND (COALESCE(gcodes.required_color, projects.required_color) IS NULL OR COALESCE(gcodes.required_color, projects.required_color) = ?)
           ${excludeClause}
         ORDER BY projects.priority ASC, projects.created_at ASC, parts.sort_order ASC, parts.created_at ASC
@@ -103,7 +112,8 @@ const SCHEDULER_COLUMNS = `          parts.id          AS part_id,
           gcodes.filename,
           gcodes.filepath,
           gcodes.parts_per_plate,
-          gcodes.ams_slot`;
+          gcodes.ams_slot,
+          COALESCE(gcodes.required_material, projects.required_material) AS required_material`;
 
 // The projection additionally needs the two time estimates (to size a block) and the
 // display names (to label one).

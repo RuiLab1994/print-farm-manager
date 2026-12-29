@@ -214,6 +214,10 @@ const uploadLabelSx = {
   marginBottom: 3,
 };
 
+// Fork: materials offered at upload even with an empty filament library. Names match
+// what Bambu printers report as tray_type, so the material check compares like with like.
+const COMMON_MATERIALS = ['PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'PLA-CF', 'PETG-CF', 'PA', 'PC'];
+
 function GcodeUploadPanel({ part, onUploaded, filamentTypes, filamentColors, projectMaterial, projectColor, projectGroups, groups }) {
   const [file, setFile]             = useState(null);
   const [partsPerPlate, setPPP]     = useState('');
@@ -223,8 +227,6 @@ function GcodeUploadPanel({ part, onUploaded, filamentTypes, filamentColors, pro
   const [uploadPct, setUploadPct]   = useState(null);
   const fileInputRef                = useRef(null);
   const [modelOptions, setModelOptions] = useState([]);
-  const [amsSlots, setAmsSlots]     = useState([]);
-  const [amsSlot, setAmsSlot]       = useState('');
   const [selectedGroups, setSelectedGroups]   = useState([]);  // [] = all groups (or inherits project)
   const [requiredMaterial, setRequiredMaterial] = useState('');
   const [requiredColor, setRequiredColor]       = useState('');
@@ -233,13 +235,10 @@ function GcodeUploadPanel({ part, onUploaded, filamentTypes, filamentColors, pro
     fetch('/api/models').then(r => r.json()).then(setModelOptions).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (!model) { setAmsSlots([]); setAmsSlot(''); return; }
-    fetch(`/api/printers/ams?model=${encodeURIComponent(model)}`)
-      .then(r => r.json())
-      .then(slots => { setAmsSlots(slots); setAmsSlot(''); })
-      .catch(() => { setAmsSlots([]); setAmsSlot(''); });
-  }, [model]);
+  // Fork (docs/material-check.md): no AMS slot is chosen at upload. The file carries the
+  // material it was sliced for (read from the file when left on "From the file"), and the
+  // farm picks the slot holding that material on the printer at dispatch.
+  const materialChoices = [...new Set([...COMMON_MATERIALS, ...filamentTypes.map(t => t.name)])];
 
   const [parsedEstPrintSecs, setParsedEstPrintSecs] = useState(null);
   const [parsedMaterialGrams, setParsedMaterialGrams] = useState(null);
@@ -281,9 +280,6 @@ function GcodeUploadPanel({ part, onUploaded, filamentTypes, filamentColors, pro
     if (bambuNeedsThreemf)  { setError('Bambu printers require a .3mf file.'); return; }
     if (!partsPerPlate)     { setError('Enter parts per plate.'); return; }
     if (!model)             { setError('Select a printer model.'); return; }
-    if (amsSlots.length > 0 && amsSlot === '') {
-      setError('Select an AMS slot or External Spool.'); return;
-    }
 
     setUploading(true);
     setError(null);
@@ -293,7 +289,6 @@ function GcodeUploadPanel({ part, onUploaded, filamentTypes, filamentColors, pro
     fd.append('part_id', String(part.id));
     fd.append('parts_per_plate', partsPerPlate);
     fd.append('printer_model', model);
-    if (amsSlots.length > 0) fd.append('ams_slot', amsSlot);
     if (parsedEstPrintSecs != null) fd.append('est_print_secs', String(parsedEstPrintSecs));
     if (parsedMaterialGrams != null) fd.append('material_grams', String(parsedMaterialGrams));
     if (selectedGroups.length > 0) fd.append('allowed_groups', JSON.stringify(selectedGroups));
@@ -319,7 +314,7 @@ function GcodeUploadPanel({ part, onUploaded, filamentTypes, filamentColors, pro
       if (!ok) {
         setError(data.error || 'Upload failed.');
       } else {
-        setFile(null); setPPP(''); setModel(''); setAmsSlot(''); setAmsSlots([]);
+        setFile(null); setPPP(''); setModel('');
         setParsedEstPrintSecs(null); setParsedMaterialGrams(null);
         setSelectedGroups([]); setRequiredMaterial(''); setRequiredColor('');
         if (fileInputRef.current) fileInputRef.current.value = '';
@@ -376,22 +371,18 @@ function GcodeUploadPanel({ part, onUploaded, filamentTypes, filamentColors, pro
             {modelOptions.map(m => <option key={m.model_id} value={m.model_id}>{m.label}</option>)}
           </select>
         </div>
-        {amsSlots.length > 0 && (
-          <div>
-            <div style={uploadLabelSx}>AMS slot *</div>
-            <select
-              value={amsSlot}
-              onChange={(e) => setAmsSlot(e.target.value)}
-              style={{ ...inputSx, width: 160 }}
-            >
-              <option value="">Select…</option>
-              {amsSlots.map(s => s.slot === -1
-                ? <option key="ext" value="-1">External Spool{s.type ? ` — ${s.type}` : ''}</option>
-                : <option key={s.slot} value={String(s.slot)}>Slot {s.slot} — {s.type || 'unknown'}</option>
-              )}
-            </select>
-          </div>
-        )}
+        <div>
+          <div style={uploadLabelSx}>Material</div>
+          <select
+            value={requiredMaterial}
+            onChange={e => { setRequiredMaterial(e.target.value); setRequiredColor(''); }}
+            title="The material this file was sliced for. On From the file, the farm reads it from the .3mf (or the G-code) and only sends the file to a printer that has that material loaded; with an AMS it picks the slot holding it."
+            style={{ ...inputSx, width: 150 }}
+          >
+            <option value="">{projectMaterial ? `From the file (project: ${projectMaterial})` : 'From the file'}</option>
+            {materialChoices.map(m => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </div>
         <button
           onClick={handleUpload}
           disabled={uploading || bambuNeedsThreemf}
@@ -428,18 +419,6 @@ function GcodeUploadPanel({ part, onUploaded, filamentTypes, filamentColors, pro
           title="Optional: restrict which printers can run this file. Material/color must match what an operator marked as loaded on the printer; groups restrict dispatch to those printer groups. Leave everything blank to allow any matching printer."
           style={{ fontSize: 11, color: '#475569', flexShrink: 0, cursor: 'help', borderBottom: '1px dotted #334155' }}
         >Targeting:</span>
-        {filamentTypes.length > 0 ? (
-          <select
-            value={requiredMaterial}
-            onChange={e => { setRequiredMaterial(e.target.value); setRequiredColor(''); }}
-            style={{ ...inputSx, width: 160, fontSize: 12 }}
-          >
-            <option value="">{projectMaterial ? `— project: ${projectMaterial} —` : '— any material —'}</option>
-            {filamentTypes.map(t => <option key={t.id} value={t.name}>{t.name}</option>)}
-          </select>
-        ) : (
-          <span style={{ fontSize: 11, color: '#334155', fontStyle: 'italic' }}>No materials in library</span>
-        )}
         {(() => {
           const effectiveMat = requiredMaterial || projectMaterial;
           const colorOptions = filamentColors.filter(c => c.type_name === effectiveMat);

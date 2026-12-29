@@ -887,5 +887,8 @@
  "per plate": "per piatto",
  "External spool: not set": "Bobina esterna: non impostata",
  "The farm sends this printer no job that needs a material until the spool type is set on the printer": "Il farm non manda a questa stampante lavori con un materiale richiesto finché il tipo di bobina non è impostato sulla stampante",
- "No material set for the external spool. Set it on the printer screen or in Bambu Studio: until then the farm sends this printer no job that needs a material.": "Nessun materiale impostato per la bobina esterna. Impostalo sullo schermo della stampante o in Bambu Studio: fino ad allora il farm non manda a questa stampante lavori con un materiale richiesto."
+ "No material set for the external spool. Set it on the printer screen or in Bambu Studio: until then the farm sends this printer no job that needs a material.": "Nessun materiale impostato per la bobina esterna. Impostalo sullo schermo della stampante o in Bambu Studio: fino ad allora il farm non manda a questa stampante lavori con un materiale richiesto.",
+ "From the file": "Dal file",
+ "From the file (project: {})": "Dal file (progetto: {})",
+ "The material this file was sliced for. On From the file, the farm reads it from the .3mf (or the G-code) and only sends the file to a printer that has that material loaded; with an AMS it picks the slot holding it.": "Il materiale per cui è stato preparato questo file. Con Dal file, il farm lo legge dal .3mf (o dal G-code) e manda il file solo a una stampante che ha quel materiale caricato; con l'AMS sceglie lo slot che lo contiene."
 }

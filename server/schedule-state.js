@@ -64,13 +64,13 @@ function fingerprint(db) {
   for (const g of db.prepare(`
     SELECT gcodes.id, gcodes.part_id, gcodes.printer_model, gcodes.parts_per_plate,
            gcodes.est_print_secs, gcodes.allowed_groups, gcodes.required_material,
-           gcodes.required_color, gcodes.ams_slot
+           gcodes.required_color
     FROM gcodes
     JOIN parts    ON parts.id    = gcodes.part_id
     JOIN projects ON projects.id = parts.project_id
     WHERE projects.status = 'active' ORDER BY gcodes.id
   `).all()) {
-    h.update(`G${g.id}|${g.part_id}|${g.printer_model}|${g.parts_per_plate}|${g.est_print_secs ?? ''}|${g.allowed_groups || ''}|${g.required_material || ''}|${g.required_color || ''}|${g.ams_slot ?? ''};`);
+    h.update(`G${g.id}|${g.part_id}|${g.printer_model}|${g.parts_per_plate}|${g.est_print_secs ?? ''}|${g.allowed_groups || ''}|${g.required_material || ''}|${g.required_color || ''};`);
   }
 
   // Only jobs the projection consumes. A finished job's effect on the schedule is already

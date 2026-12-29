@@ -2,7 +2,7 @@
 
 Shows what is loaded in every AMS slot of each Bambu printer: material, spool name, colour, the percentage left (Bambu RFID spools only) and the tray in use. It appears as a row of colour squares on every Bambu card in Fleet, and as an "AMS" card with details on the printer page.
 
-Dispatch still uses the single `ams_slot` chosen when a G-code is uploaded, and the operator-set loaded material and colour, with one exception: a printer marked **without AMS** prints from the external spool (see below).
+Dispatch picks the AMS slot by material: the upload form no longer asks for a slot, and the farm feeds the job from the slot holding the material the file was sliced for (see [material-check.md](material-check.md)). A printer marked **without AMS** prints from the external spool (see below).
 
 ## Printer with or without AMS
 

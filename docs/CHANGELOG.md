@@ -2,6 +2,22 @@
 
 ---
 
+## 2026-12-29: Upload asks for the material, the farm picks the AMS slot (fork)
+
+The operator asked to stop choosing an AMS slot when uploading a G-code and to give only the material the file was made for. A slot fixed at upload is wrong as soon as spools move between trays, and it was the reason a file could be fed from the wrong spool. The upload form now has a Material field ("From the file" by default, read from the .3mf); at dispatch the farm feeds the job from the slot holding that material on the chosen printer, preferring the tray already in use. Printers with an AMS now match a file when any slot holds its material. Implemented from protocol docs; not yet validated on hardware.
+
+### Changes
+- server/ams-slot.js (new): `chooseAmsSlot`
+- server/scheduler.js: slot chosen by material at upload time; job cancelled, not sent, if no spool holds it any more
+- server/candidate-query.js: AMS printers match on any slot; `required_material` added to the scheduler columns; JS twin `availableMaterials`
+- server/routes/parts.js, server/schedule-state.js: follow the new rule
+- client/src/pages/Projects.jsx: AMS slot field removed from the upload form, Material field added (common materials plus the library)
+- client/i18n/it.json: Italian for the new texts
+- server/tests/material-check.test.js, scheduler-file.test.js: slot choice and the new match
+- docs/material-check.md, docs/ams.md, docs/api.md
+
+---
+
 ## 2026-12-29: External spool material visible on Fleet and the printer page (fork)
 
 With the material check in place, the operator needs to see which material each P1S without AMS reports for its external spool: it decides which files the printer can receive, and on the farm it was PETG on N1 and N8 while the queued file was PLA. Before, printers set to "no AMS" showed nothing at all. The Fleet card now shows a chip with the external spool's material (amber "not set" when none is set), and the printer page shows the spool under the AMS card. Display only; nothing is sent to the printer. Not yet validated on hardware.

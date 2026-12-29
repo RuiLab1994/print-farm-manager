@@ -48,13 +48,15 @@ describe('candidate query material match', () => {
     expect(candidateFor(db, { has_ams: 0, live_filaments: '{"-1":"PETG"}', loaded_material: 'PLA' })).toBeUndefined();
   });
 
-  test('with an AMS the G-code slot decides', () => {
+  test('with an AMS any slot holding the material matches (the slot is picked at dispatch)', () => {
     const db = makeDb();
-    db.exec('UPDATE gcodes SET ams_slot = 2');
-    const live = '{"-1":"PETG","0":"PETG","2":"PLA"}';
-    expect(candidateFor(db, { has_ams: 1, live_filaments: live })).toMatchObject({ part_id: 1 });
-    db.exec('UPDATE gcodes SET ams_slot = 0');
-    expect(candidateFor(db, { has_ams: 1, live_filaments: live })).toBeUndefined();
+    expect(candidateFor(db, { has_ams: 1, live_filaments: '{"0":"PETG","2":"PLA"}' })).toMatchObject({ part_id: 1, required_material: 'PLA' });
+    expect(candidateFor(db, { has_ams: null, live_filaments: '{"0":"PETG","1":"PETG"}' })).toBeUndefined();
+  });
+
+  test('set to no AMS, a PLA tray in the AMS does not count', () => {
+    const db = makeDb();
+    expect(candidateFor(db, { has_ams: 0, live_filaments: '{"-1":"PETG","2":"PLA"}' })).toBeUndefined();
   });
 
   test('an empty slot matches no requirement', () => {
@@ -76,11 +78,36 @@ describe('candidate query material match', () => {
   });
 
   test('the JS mirror agrees with the SQL', () => {
-    expect(effectiveMaterial({ has_ams: 1, live_filaments: '{"-1":"PETG","2":"PLA"}' }, 2)).toBe('PLA');
-    expect(effectiveMaterial({ has_ams: 0, live_filaments: '{"-1":"PETG","2":"PLA"}' }, 2)).toBe('PETG');
-    expect(effectiveMaterial({ loaded_material: 'PLA' }, null)).toBe('PLA');
-    expect(materialMatches('PLA', { has_ams: 0, live_filaments: '{"-1":"PETG"}' }, null)).toBe(false);
-    expect(materialMatches(null, { has_ams: 0, live_filaments: '{}' }, null)).toBe(true);
+    expect(effectiveMaterial({ has_ams: 1, live_filaments: '{"-1":"PETG","2":"PLA"}' })).toBe('PLA, PETG');
+    expect(effectiveMaterial({ has_ams: 0, live_filaments: '{"-1":"PETG","2":"PLA"}' })).toBe('PETG');
+    expect(effectiveMaterial({ loaded_material: 'PLA' })).toBe('PLA');
+    expect(materialMatches('PLA', { has_ams: 1, live_filaments: '{"0":"PETG","2":"PLA"}' })).toBe(true);
+    expect(materialMatches('PLA', { has_ams: 0, live_filaments: '{"-1":"PETG","2":"PLA"}' })).toBe(false);
+    expect(materialMatches(null, { has_ams: 0, live_filaments: '{}' })).toBe(true);
+  });
+});
+
+describe('chooseAmsSlot', () => {
+  const { chooseAmsSlot } = require('../ams-slot');
+  const live = '{"-1":"PLA","0":"PETG","1":"PLA","3":"PLA"}';
+  test('no AMS: external spool', () => {
+    expect(chooseAmsSlot({ hasAms: 0, liveFilaments: live, requiredMaterial: 'PETG' })).toBe(-1);
+  });
+  test('the tray in use wins when it holds the material', () => {
+    expect(chooseAmsSlot({ hasAms: null, liveFilaments: live, requiredMaterial: 'pla', activeSlot: 3 })).toBe(3);
+  });
+  test('otherwise the lowest AMS slot holding it', () => {
+    expect(chooseAmsSlot({ hasAms: 1, liveFilaments: live, requiredMaterial: 'PLA', activeSlot: 0 })).toBe(1);
+  });
+  test('external spool when only it holds the material', () => {
+    expect(chooseAmsSlot({ hasAms: 1, liveFilaments: '{"-1":"ASA","0":"PLA"}', requiredMaterial: 'ASA' })).toBe(-1);
+  });
+  test('null when nothing holds it', () => {
+    expect(chooseAmsSlot({ hasAms: 1, liveFilaments: '{"0":"PLA"}', requiredMaterial: 'PETG' })).toBeNull();
+  });
+  test('older files without a material keep their stored slot', () => {
+    expect(chooseAmsSlot({ hasAms: 1, liveFilaments: live, requiredMaterial: null, gcodeSlot: 2 })).toBe(2);
+    expect(chooseAmsSlot({ hasAms: 1, liveFilaments: null, requiredMaterial: 'PLA', gcodeSlot: null })).toBe(-1);
   });
 });
 
