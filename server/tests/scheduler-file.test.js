@@ -62,7 +62,7 @@ function makeDb(gcodeFilepath) {
       model TEXT NOT NULL, type TEXT DEFAULT 'prusa',
       group_name TEXT, loaded_material TEXT, loaded_color TEXT,
       status TEXT DEFAULT 'IDLE', is_held INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1,
-      has_ams INTEGER,
+      has_ams INTEGER, manual_print INTEGER DEFAULT 0,
       created_at INTEGER NOT NULL
     );
     CREATE TABLE projects (
@@ -511,5 +511,20 @@ describe('_dispatchToPrinter: AMS slot and has_ams', () => {
     const db = dbWithSlot(2, 0);
     await new JobScheduler(db, { on: () => {} })._dispatchToPrinter(fakePrinter);
     expect(mockDriver.uploadAndPrint.mock.calls[0][3]).toEqual({ amsSlot: -1 });
+  });
+});
+
+
+// ─── manual_print (fork, docs/printer-control.md) ──────────────────────────────
+
+describe('_dispatchToPrinter: free print on the plate', () => {
+  test('no job is reserved or uploaded while manual_print = 1', async () => {
+    const file = createTestFile('manual_block.bgcode');
+    const db = makeDb(path.basename(file));
+    db.prepare('UPDATE printers SET manual_print = 1').run();
+    const jobId = await new JobScheduler(db, { on: () => {} })._dispatchToPrinter(fakePrinter);
+    expect(jobId).toBeNull();
+    expect(mockDriver.uploadAndPrint).not.toHaveBeenCalled();
+    expect(db.prepare('SELECT COUNT(*) AS n FROM jobs').get().n).toBe(0);
   });
 });

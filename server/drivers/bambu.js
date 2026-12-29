@@ -496,6 +496,81 @@ function getRawErrors(printer) {
   };
 }
 
+// ─── Live telemetry and controls (fork) ───────────────────────────────────────
+
+// Fan speed as a percentage. Bambu Studio (DevFan.cpp, ParseV1_0): cooling_fan_speed,
+// big_fan1_speed and big_fan2_speed are strings 0-15, shown as floor(v / 1.5) * 25.5 out
+// of 255, i.e. floor(v / 1.5) * 10 percent. Newer firmware may send fan_gear instead
+// (bytes 0, 1, 2 = part, aux, chamber, 0-255).
+function fanPercent(raw) {
+  const v = parseInt(raw, 10);
+  if (Number.isNaN(v)) return null;
+  return Math.min(100, Math.floor(v / 1.5) * 10);
+}
+
+const SPEED_LEVELS = { 1: 'silent', 2: 'standard', 3: 'sport', 4: 'ludicrous' }; // OpenBambuAPI print_speed
+
+function num(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+// Live values from the cached MQTT report (field names from OpenBambuAPI mqtt.md).
+// Null until the printer has reported.
+function getTelemetry(printer) {
+  const conn = connections.get(printer.id);
+  const p = conn?.latestPrint;
+  if (!p) return null;
+  let fans;
+  if (p.fan_gear != null) {
+    const g = Number(p.fan_gear) >>> 0;
+    const pct = b => Math.round(b / 255 * 100);
+    fans = { part: pct(g & 0xff), aux: pct((g >>> 8) & 0xff), chamber: pct((g >>> 16) & 0xff) };
+  } else {
+    fans = { part: fanPercent(p.cooling_fan_speed), aux: fanPercent(p.big_fan1_speed), chamber: fanPercent(p.big_fan2_speed) };
+  }
+  const light = Array.isArray(p.lights_report) ? p.lights_report.find(l => l.node === 'chamber_light') : null;
+  const dbm = typeof p.wifi_signal === 'string' ? parseInt(p.wifi_signal, 10) : null;
+  return {
+    connected: !!conn.connected,
+    nozzle:  { temp: num(p.nozzle_temper), target: num(p.nozzle_target_temper) },
+    bed:     { temp: num(p.bed_temper),    target: num(p.bed_target_temper) },
+    chamber: num(p.chamber_temper),
+    fans,
+    layer:      num(p.layer_num),
+    totalLayers: num(p.total_layer_num),
+    speedLevel: SPEED_LEVELS[p.spd_lvl] || null,
+    speedPercent: num(p.spd_mag),
+    wifiDbm: Number.isNaN(dbm) ? null : dbm,
+    light: light ? light.mode : null,
+    gcodeState: p.gcode_state || null,
+  };
+}
+
+// Sends an operator command: 'pause' | 'resume' | 'stop' (print.*, QoS 1 as documented)
+// or 'light_on' | 'light_off' (system.ledctrl, chamber light). OpenBambuAPI mqtt.md.
+// Throws with err.code = 'NOT_CONNECTED' without a live connection.
+function sendControl(printer, action) {
+  const conn = connections.get(printer.id);
+  if (!printer.serial_number || !conn?.connected) {
+    const err = new Error('printer not connected');
+    err.code = 'NOT_CONNECTED';
+    throw err;
+  }
+  const topic = `device/${printer.serial_number}/request`;
+  if (action === 'pause' || action === 'resume' || action === 'stop') {
+    conn.client.publish(topic, JSON.stringify({ print: { sequence_id: '0', command: action, param: '' } }), { qos: 1 });
+  } else if (action === 'light_on' || action === 'light_off') {
+    conn.client.publish(topic, JSON.stringify({ system: {
+      sequence_id: '0', command: 'ledctrl', led_node: 'chamber_light', led_mode: action === 'light_on' ? 'on' : 'off',
+      led_on_time: 500, led_off_time: 500, loop_times: 1, interval_time: 1000,
+    } }));
+  } else {
+    throw new Error(`unknown action ${action}`);
+  }
+  console.log(`[bambu] ${printer.name}: ${action} sent`);
+}
+
 // ─── AMS slot settings (fork) ─────────────────────────────────────────────────
 
 // Sets material and colour of one AMS tray on the printer, as Bambu Studio does, with
@@ -536,4 +611,4 @@ async function checkIfPrinting(printer) {
   return status === 'PRINTING' || status === 'PAUSED';
 }
 
-module.exports = { getStatus, uploadAndPrint, cancelJob, checkIfPrinting, getAmsSlots, getAmsDetails, setAmsFilament, getRawErrors, deleteFile, dropConnection };
+module.exports = { getStatus, uploadAndPrint, cancelJob, checkIfPrinting, getAmsSlots, getAmsDetails, setAmsFilament, getRawErrors, getTelemetry, sendControl, deleteFile, dropConnection };

@@ -8,6 +8,10 @@ import dict from './it.json';
 
 const exact = new Map();
 const patterns = [];
+// Italian texts already produced (by the build step, e.g. a translated `label` prop that
+// a component renders again): never translate them a second time ("Camera" is both an
+// Italian result and an English key).
+const translated = new Set();
 for (const [en, it] of Object.entries(dict)) {
   if (en.startsWith('//') || en.startsWith('jsx:') || typeof it !== 'string' || it === '') continue;
   if (en.includes('{}')) {
@@ -15,6 +19,7 @@ for (const [en, it] of Object.entries(dict)) {
     patterns.push({ re: new RegExp('^' + parts.join('(.*?)') + '$', 's'), it, literal: en.replace(/\{\}/g, '').length });
   } else {
     exact.set(en, it);
+    translated.add(it);
   }
 }
 // Longer fixed text first, so "Delete G-code {}" wins over "Delete {}".
@@ -34,7 +39,7 @@ function translate(s) {
   const lead = s.match(/^\s*/)[0];
   const trail = s.slice(lead.length).match(/\s*$/)[0];
   const key = s.replace(/\s+/g, ' ').trim();
-  if (key === '') return s;
+  if (key === '' || translated.has(key)) return s;
   let out = exact.get(key);
   if (out === undefined) {
     for (const p of patterns) {

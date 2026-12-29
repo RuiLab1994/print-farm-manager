@@ -31,6 +31,7 @@ Prefer Docker over a local Node.js install? `docker compose up --build print-far
 | [docs/driver-authoring.md](driver-authoring.md) | Connector authoring guide for manufacturers and contributors: driver contract, canonical statuses, registration checklist, hardware test matrix |
 | [docs/filaments.md](filaments.md) | Filament Library — admin-managed type and color lists, API endpoints, client usage |
 | [docs/ams.md](ams.md) | Bambu AMS contents of this fork: MQTT fields, partial-report merge, endpoints, UI |
+| [docs/printer-control.md](printer-control.md) | Live values, printer controls and free prints of this fork |
 | [docs/printer-errors.md](printer-errors.md) | Printer errors of this fork: Bambu HMS and print_error decoding, Italian explanations, notifications |
 | [docs/camera.md](camera.md) | Bambu A1/P1 live camera of this fork: protocol, shared connection, snapshot endpoint, troubleshooting |
 | [docs/i18n.md](i18n.md) | Italian interface of this fork: build-time translation, dictionary, how to add missing strings after an upstream merge |

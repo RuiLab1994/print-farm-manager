@@ -105,6 +105,9 @@ try { db.exec('ALTER TABLE printers ADD COLUMN loaded_color TEXT'); } catch (_) 
 // Fork: does this Bambu printer use an AMS? NULL = automatic (whatever the printer reports),
 // 1 = yes, 0 = no (jobs print from the external spool, AMS hidden). See docs/ams.md.
 try { db.exec('ALTER TABLE printers ADD COLUMN has_ams INTEGER'); } catch (_) {}
+// Fork: 1 while a free print started from the printer page is on the printer; the farm
+// sends no job to it until an operator confirms the plate is clear. See docs/printer-control.md.
+try { db.exec('ALTER TABLE printers ADD COLUMN manual_print INTEGER DEFAULT 0'); } catch (_) {}
 try { db.exec('ALTER TABLE gcodes ADD COLUMN allowed_groups TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE gcodes ADD COLUMN required_material TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE gcodes ADD COLUMN required_color TEXT'); } catch (_) {}

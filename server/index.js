@@ -99,6 +99,9 @@ const server = app.listen(PORT, () => {
   // idle printer eligible, projects for complete/reactivate and targeting edits, parts
   // for the sweep after adding a part (or raising target_qty) reactivates a completed
   // project, gcodes for the sweep after an upload or a targeting edit.
+  // Telemetry, controls, free prints (fork, docs/printer-control.md). Before the printers
+  // router so its /:id routes never see these paths.
+  app.use('/api/printers/:id', require('./routes/printer-control')(db, scheduler));
   app.use('/api/printers', require('./routes/printers')(db, scheduler));
   app.use('/api/projects', require('./routes/projects')(db, scheduler));
   app.use('/api/parts',    require('./routes/parts')(db, scheduler));

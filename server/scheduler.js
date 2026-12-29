@@ -291,6 +291,20 @@ class JobScheduler extends EventEmitter {
       return null;
     }
 
+    // Fork (docs/printer-control.md): a free print started from the printer page is on
+    // this printer, or its part is still on the plate. No job until the operator says
+    // the plate is clear (POST /api/printers/:id/plate-clear). Read fresh from the DB.
+    let manualPrint = 0;
+    try {
+      manualPrint = this.db.prepare('SELECT manual_print FROM printers WHERE id = ?').get(printer.id)?.manual_print || 0;
+    } catch (_) {
+      // Only a schema without the column (minimal test schemas) gets here.
+    }
+    if (manualPrint === 1) {
+      console.log(`[scheduler] ${printer.name} has a free print on the plate — skipping dispatch`);
+      return null;
+    }
+
     // Resolve driver up-front — before any job row is created.
     // A printer with an unknown type should never have jobs farmed to it.
     // Holding the printer surfaces the misconfiguration to an operator without

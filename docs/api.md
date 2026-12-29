@@ -57,6 +57,8 @@ Returns all active printers (`is_active = 1`) ordered by name.
 
 `errors` (fork feature, see [printer-errors.md](printer-errors.md)) is present only on Bambu printers: the errors the printer reports now, decoded, most severe first. Same shape as `GET /api/printers/:id/errors`.
 
+`manual_print` (fork, see [printer-control.md](printer-control.md)) is `1` while a free print started from the printer page is on the printer; the scheduler sends it no job until `POST /api/printers/:id/plate-clear`.
+
 `uploading_job_name` is the filename of the printer's active `uploading` job (`null` when none). The Fleet UI uses it with `has_uploading_job` to display an "Uploading" status overlay while a file transfers — the hardware still reports IDLE during transfer, so this is presentation-only and never written back to `status`.
 
 ### `GET /api/printers/ams?model=<model_id>`
@@ -323,6 +325,66 @@ Errors the printer reports now, with explanations (fork feature, see [printer-er
 | Status | When |
 |---|---|
 | 404 | Printer not found |
+
+### `GET /api/printers/:id/telemetry`
+
+Live values of a Bambu printer (fork, see [printer-control.md](printer-control.md)), from the cached MQTT report.
+
+```json
+{
+  "supported": true,
+  "status": "PRINTING",
+  "is_held": 0,
+  "manual_print": 0,
+  "can_free_print": true,
+  "telemetry": {
+    "connected": true,
+    "nozzle": { "temp": 219.6, "target": 220 },
+    "bed": { "temp": 54.8, "target": 55 },
+    "chamber": 31,
+    "fans": { "part": 100, "aux": 60, "chamber": 30 },
+    "layer": 42, "totalLayers": 180,
+    "speedLevel": "standard", "speedPercent": 100,
+    "wifiDbm": -58, "light": "on", "gcodeState": "RUNNING"
+  }
+}
+```
+
+`telemetry` is `null` until the printer has reported; `supported` is `false` for printer types without live values (everything except Bambu today). 404 if the printer does not exist.
+
+### `POST /api/printers/:id/control`
+
+```json
+{ "action": "pause" }
+```
+
+`action` is `pause`, `resume`, `stop`, `light_on` or `light_off`. Returns `202 { "sent": true, "action": "pause" }`. Pause, resume and stop are logged as `operator_control` events.
+
+| Status | When |
+|---|---|
+| 400 | Unknown action, or the printer type has no controls |
+| 404 | Printer not found |
+| 503 | No live connection to the printer |
+
+### `POST /api/printers/:id/free-print`
+
+Multipart form: `file` (a `.3mf`, required) and `ams_slot` (`-1` for the external spool, `0` to `15`; default `-1`; forced to `-1` when `has_ams = 0`). Uploads the file and starts it. No job is created and nothing is counted; `manual_print` is set to `1` before the upload (cleared again if it fails). Returns `202 { "started": true, "filename": "x.3mf", "ams_slot": 2 }` and logs a `free_print` event.
+
+| Status | When |
+|---|---|
+| 400 | No file, not a `.3mf`, bad `ams_slot`, or the printer type cannot do free prints |
+| 404 | Printer not found |
+| 409 | Decommissioned, a free print already marked, a farm job in progress, waiting for sign-off, or the printer is not IDLE / FINISHED / STOPPED / READY |
+| 502 | The upload or start failed |
+
+### `POST /api/printers/:id/plate-clear`
+
+The free print's part is off the plate: clears `manual_print`, logs a `free_print` event and asks the scheduler for the printer's next job. Returns the printer row.
+
+| Status | When |
+|---|---|
+| 404 | Printer not found |
+| 409 | No free print marked, or it is still printing or paused |
 
 ### `GET /api/printers/:id/camera/snapshot`
 

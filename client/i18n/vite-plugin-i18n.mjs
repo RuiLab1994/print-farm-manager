@@ -115,7 +115,8 @@ export default function i18nPlugin() {
             if (!v || v.type !== 'StringLiteral' || !TEXT_ATTRS.has(p.node.name.name)) return;
             const it = dict[v.value.replace(/\s+/g, ' ').trim()];
             // Expression container: JSX attribute strings do not process escapes like \u2026.
-            if (typeof it === 'string' && it !== '') p.node.value = t.jsxExpressionContainer(t.stringLiteral(it));
+            // skip(): the new container must not be translated a second time below.
+            if (typeof it === 'string' && it !== '') { p.node.value = t.jsxExpressionContainer(t.stringLiteral(it)); p.skip(); }
           },
           StringLiteral(p) {
             if (p.node.value !== 'en-US') return;

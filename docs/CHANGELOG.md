@@ -2,6 +2,28 @@
 
 ---
 
+## 2026-12-29: Live values, printer controls and free prints (fork)
+
+The operator wants on the farm page what the printer screen shows, and quick Pause / Resume / Stop, plus starting a print from a file. The printer page of Bambu printers now has a "Printer live" card: nozzle and bed temperatures (chamber on printers with a sensor), layer, speed mode, the three fans, Wi-Fi signal and chamber light, refreshed every 5 s; buttons for Pause, Resume, Stop (with confirmation) and the light; and "Free print", which uploads a `.3mf` and starts it at once.
+
+Free prints are outside part counting: no job is created. So that the farm does not send its next job onto a plate still holding the free print, the new `printers.manual_print` flag (additive) is set before the upload and makes the scheduler skip the printer until the operator presses "Plate clear". Set Ready is not reused for this because its missed-finish path can credit the printer's last cancelled or finished farm job. Pause and stop reach the existing hold and cancel handling exactly as when pressed on the printer screen.
+
+Also fixed in the translation step: a translated `label` prop that a component rendered again was translated twice ("Chamber" became "Camera" then "Telecamera").
+
+Implemented from OpenBambuAPI and Bambu Studio's fan conversion; tested with mocks and a browser test with faked live values. Not yet validated on hardware.
+
+### Changes
+- `server/drivers/bambu.js`: `getTelemetry`, `sendControl`.
+- `server/routes/printer-control.js` (new), `server/index.js`: telemetry, control, free-print, plate-clear.
+- `server/db.js`: `printers.manual_print INTEGER DEFAULT 0` (additive).
+- `server/scheduler.js`: `_reserveJob` skips printers with `manual_print = 1`.
+- `client/src/components/PrinterLivePanel.jsx` (new), `client/src/pages/PrinterDetail.jsx`: the card.
+- `client/src/pages/Fleet.jsx`, `client/src/components/AwaitingBadge.jsx`: free-print notice, badge count.
+- `client/i18n/vite-plugin-i18n.mjs`, `client/i18n/runtime.js`: no double translation.
+- `client/i18n/it.json`: Italian for the new text.
+- Tests: `printer-control.test.js` (new, 15 tests), `bambu-driver.test.js` (+5), `scheduler-file.test.js` (+1), `backup-restore.test.js` (manual_print round trip).
+- `docs/printer-control.md` (new), `docs/api.md`, `docs/web-app.md`, `docs/i18n.md`, `docs/README.md`.
+
 ## 2026-12-29: Printer errors reported and explained (fork)
 
 Bambu-N3 received a job, did not start, and sat idle while the farm showed it as printing: the printer was showing an HMS error on its screen that nobody saw from the farm. Errors reported by Bambu printers are now shown on the Fleet card and on the printer page with the code and an Italian explanation, counted in the sidebar badge, and every new error becomes a server alert and a `printer_error` event in the printer's history.

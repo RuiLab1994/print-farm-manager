@@ -163,6 +163,15 @@ function PrinterCard({ printer, selected, onToggleSelect, onSetReady, onBadPrint
         )}
       </div>
 
+      {/* Free print on the plate (fork feature, docs/printer-control.md) */}
+      {printer.manual_print === 1 && (
+        <div style={{ background: '#1e1b4b', border: '1px solid #3730a3', borderRadius: 6, padding: '5px 8px', fontSize: 11, color: '#c7d2fe' }}>
+          {printer.status === 'PRINTING' || printer.status === 'PAUSED'
+            ? 'Free print (not counted)'
+            : 'Free print done: remove the part, then press "Plate clear" on the printer page'}
+        </div>
+      )}
+
       {/* Printer-reported errors with explanation (fork feature, docs/printer-errors.md) */}
       {printer.errors && printer.errors.length > 0 && <PrinterErrors errors={printer.errors} compact />}
 

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import CameraView from '../components/CameraView';
 import { AmsPanel } from '../components/AmsView';
 import { PrinterErrorsPanel } from '../components/PrinterErrors';
+import PrinterLivePanel from '../components/PrinterLivePanel';
 
 function formatTimestamp(ms) {
   if (!ms) return '—';
@@ -544,6 +545,9 @@ export default function PrinterDetail() {
           ))}
         </div>
       )}
+
+      {/* Live values, controls and free prints (fork feature: docs/printer-control.md) */}
+      {printer.is_active !== 0 && <PrinterLivePanel printer={printer} onChanged={fetchData} />}
 
       {/* Errors the printer reports now (fork feature: docs/printer-errors.md) */}
       {printer.is_active !== 0 && <PrinterErrorsPanel printerId={printer.id} />}

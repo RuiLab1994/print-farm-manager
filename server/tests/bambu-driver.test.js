@@ -485,3 +485,53 @@ describe('getRawErrors', () => {
     expect(bambu.getRawErrors(printer)).toEqual({ hms: [], printError: 0 });
   });
 });
+
+// ─── getTelemetry / sendControl (fork) ─────────────────────────────────────────
+
+describe('getTelemetry', () => {
+  test('reads temperatures, fans (0-15 scale), layers, speed, wifi and light', () => {
+    const printer = nextPrinter();
+    pushStatus(printer, {
+      nozzle_temper: 219.5, nozzle_target_temper: 220, bed_temper: 55, bed_target_temper: 55, chamber_temper: 28,
+      cooling_fan_speed: '15', big_fan1_speed: '9', big_fan2_speed: '0',
+      layer_num: 12, total_layer_num: 140, spd_lvl: 2, spd_mag: 100, wifi_signal: '-52dBm',
+      lights_report: [{ node: 'chamber_light', mode: 'on' }], gcode_state: 'RUNNING',
+    });
+    expect(bambu.getTelemetry(printer)).toMatchObject({
+      nozzle: { temp: 219.5, target: 220 }, bed: { temp: 55, target: 55 }, chamber: 28,
+      fans: { part: 100, aux: 60, chamber: 0 },
+      layer: 12, totalLayers: 140, speedLevel: 'standard', speedPercent: 100, wifiDbm: -52, light: 'on', gcodeState: 'RUNNING',
+    });
+  });
+
+  test('fan_gear (newer firmware) is read byte by byte', () => {
+    const printer = nextPrinter();
+    pushStatus(printer, { fan_gear: (255 << 16) | (128 << 8) | 0 });
+    expect(bambu.getTelemetry(printer).fans).toEqual({ part: 0, aux: 50, chamber: 100 });
+  });
+
+  test('null before the first report', () => {
+    expect(bambu.getTelemetry(nextPrinter())).toBeNull();
+  });
+});
+
+describe('sendControl', () => {
+  test('publishes pause/resume/stop with QoS 1 and the light command', () => {
+    const printer = nextPrinter();
+    bambu.getStatus(printer);
+    bambu.sendControl(printer, 'pause');
+    const call = mockPublish.mock.calls.find(c => c[1].includes('"pause"'));
+    expect(JSON.parse(call[1])).toEqual({ print: { sequence_id: '0', command: 'pause', param: '' } });
+    expect(call[2]).toEqual({ qos: 1 });
+    bambu.sendControl(printer, 'light_off');
+    const light = JSON.parse(mockPublish.mock.calls.find(c => c[1].includes('ledctrl'))[1]);
+    expect(light.system).toMatchObject({ command: 'ledctrl', led_node: 'chamber_light', led_mode: 'off' });
+  });
+
+  test('NOT_CONNECTED without a connection; unknown action throws', () => {
+    expect(() => bambu.sendControl(nextPrinter(), 'stop')).toThrow(expect.objectContaining({ code: 'NOT_CONNECTED' }));
+    const printer = nextPrinter();
+    bambu.getStatus(printer);
+    expect(() => bambu.sendControl(printer, 'dance')).toThrow(/unknown action/);
+  });
+});

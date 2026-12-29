@@ -50,7 +50,8 @@ beforeEach(() => {
       serial_number       TEXT DEFAULT '',
       loaded_material     TEXT,
       loaded_color        TEXT,
-      has_ams             INTEGER
+      has_ams             INTEGER,
+      manual_print        INTEGER DEFAULT 0
     );
     CREATE TABLE projects (
       id                INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -138,10 +139,10 @@ beforeEach(() => {
   db.prepare(`
     INSERT INTO printers
       (name, ip, api_key, group_name, type, model, status, is_held, is_active, created_at,
-       serial_number, loaded_material, loaded_color, has_ams)
+       serial_number, loaded_material, loaded_color, has_ams, manual_print)
     VALUES
       ('Bambu_01', '192.168.1.50', 'ac1B2c', 'Bambu Farm', 'bambu', 'x1c', 'IDLE', 0, 1, ?,
-       '01S00A123456789', 'PLA', 'Galaxy Black', 0)
+       '01S00A123456789', 'PLA', 'Galaxy Black', 0, 1)
   `).run(now);
 
   db.prepare(`
@@ -200,6 +201,7 @@ describe('Backup export/restore — column round-trip regression', () => {
       loaded_material: 'PLA',
       loaded_color: 'Galaxy Black',
       has_ams: 0,
+      manual_print: 1,
     });
     expect(res.body.projects[0]).toMatchObject({
       required_material: 'PETG',
@@ -244,6 +246,7 @@ describe('Backup export/restore — column round-trip regression', () => {
       expect(printer.loaded_material).toBe('PLA');
       expect(printer.loaded_color).toBe('Galaxy Black');
       expect(printer.has_ams).toBe(0);
+      expect(printer.manual_print).toBe(1);
 
       const project = db.prepare('SELECT * FROM projects WHERE id = 1').get();
       expect(project.required_material).toBe('PETG');
