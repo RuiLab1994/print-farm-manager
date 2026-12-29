@@ -12,7 +12,7 @@ Each Bambu printer has an **AMS** setting (Add Printer in Settings, or Edit on t
 |---|---|
 | Automatic (`NULL`, default) | Whatever the printer reports. Dispatch sends the G-code's slot. |
 | Yes (`1`) | Same as automatic today; records that the printer is meant to have an AMS. |
-| No (`0`) | AMS hidden on Fleet and on the printer page; every job is sent with the external spool (`amsSlot: -1`, so `use_ams: false`), whatever slot its G-code was uploaded with. Read at upload time in `scheduler._executeUpload`. |
+| No (`0`) | AMS trays hidden on Fleet and on the printer page; the external spool is still shown with the material the printer reports for it (Fleet card chip "External spool PETG", or an amber "External spool: not set" when none is set, since the material check then blocks every job that needs a material); every job is sent with the external spool (`amsSlot: -1`, so `use_ams: false`), whatever slot its G-code was uploaded with. Read at upload time in `scheduler._executeUpload`. |
 
 So the same G-code can run on printers with and without an AMS.
 

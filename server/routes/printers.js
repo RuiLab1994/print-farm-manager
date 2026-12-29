@@ -98,7 +98,8 @@ module.exports = (db, scheduler = null) => {
     // Live AMS contents for Bambu printers (null until the printer has reported).
     if (printers.some(p => p.type === 'bambu')) {
       const { getAmsDetails } = require('../drivers/bambu');
-      for (const p of printers) if (p.type === 'bambu') p.ams = p.has_ams === 0 ? null : getAmsDetails(p);
+      const { amsForDisplay } = require('../ams-display');
+      for (const p of printers) if (p.type === 'bambu') p.ams = amsForDisplay(getAmsDetails(p), p.has_ams);
       // Decoded printer errors (fork, docs/printer-errors.md)
       const bambuDriver = require('../drivers/bambu');
       for (const p of printers) if (p.type === 'bambu') p.errors = printerErrors.errorsFor(p, bambuDriver);

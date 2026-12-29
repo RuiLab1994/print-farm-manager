@@ -63,7 +63,28 @@ function Swatch({ label, t, compact, onEdit }) {
   );
 }
 
-export default function AmsView({ ams, compact = false, onEdit = null, editor = null }) {
+// Fork (docs/ams.md): the external spool's material as readable text, because the farm
+// matches jobs against it (docs/material-check.md) and a colour square alone hides it.
+function ExternalChip({ ext }) {
+  if (!ext || !ext.loaded) {
+    return (
+      <span title="The farm sends this printer no job that needs a material until the spool type is set on the printer"
+        style={{ fontSize: 11, color: '#fbbf24', background: '#2a1f05', border: '1px solid #78350f', borderRadius: 4, padding: '1px 6px' }}>
+        External spool: not set
+      </span>
+    );
+  }
+  return (
+    <span title={describe('External spool', ext)}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: '#e2e8f0', background: '#1e2433', border: '1px solid #2d3748', borderRadius: 4, padding: '1px 6px' }}>
+      <span style={{ width: 10, height: 10, borderRadius: 2, background: ext.color || '#334155', border: '1px solid #2d3748' }} />
+      <span style={{ color: '#94a3b8' }}>External spool</span>
+      <strong>{ext.type}</strong>
+    </span>
+  );
+}
+
+export default function AmsView({ ams, compact = false, onEdit = null, editor = null, externalOnly = false }) {
   if (!ams) {
     return compact ? null : (
       <div style={{ fontSize: 13, color: '#64748b' }}>Waiting for the printer to report the AMS…</div>
@@ -71,6 +92,17 @@ export default function AmsView({ ams, compact = false, onEdit = null, editor = 
   }
   const units = ams.units || [];
   const ext = ams.external;
+  // A printer set to no AMS always shows its external spool, set or not.
+  if (externalOnly) {
+    return compact ? <div><ExternalChip ext={ext} /></div> : (
+      <div>
+        <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>External spool</div>
+        {ext && ext.loaded
+          ? <Swatch label="Ext" t={ext} />
+          : <div style={{ fontSize: 13, color: '#fbbf24' }}>No material set for the external spool. Set it on the printer screen or in Bambu Studio: until then the farm sends this printer no job that needs a material.</div>}
+      </div>
+    );
+  }
   if (units.length === 0 && !(ext && ext.loaded)) {
     return compact ? null : <div style={{ fontSize: 13, color: '#64748b' }}>No AMS connected.</div>;
   }
@@ -83,7 +115,7 @@ export default function AmsView({ ams, compact = false, onEdit = null, editor = 
             {u.trays.map(t => <Swatch key={t.slot} label={slotLabel(u.id, t.tray)} t={t} compact />)}
           </div>
         ))}
-        {ext && ext.loaded && <Swatch label="Ext" t={ext} compact />}
+        {ext && ext.loaded && <ExternalChip ext={ext} />}
       </div>
     );
   }
@@ -212,8 +244,13 @@ export function AmsPanel({ printerId }) {
   if (!data) return <div style={{ fontSize: 13, color: '#64748b' }}>Loading…</div>;
   if (data.has_ams === 0) {
     return (
-      <div style={{ fontSize: 13, color: '#64748b' }}>
-        AMS turned off for this printer: jobs print from the external spool. Change it with Edit above.
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontSize: 13, color: '#64748b' }}>
+          AMS turned off for this printer: jobs print from the external spool. Change it with Edit above.
+        </div>
+        {data.ams
+          ? <AmsView ams={data.ams} externalOnly />
+          : <div style={{ fontSize: 13, color: '#64748b' }}>Waiting for the printer to report the AMS…</div>}
       </div>
     );
   }

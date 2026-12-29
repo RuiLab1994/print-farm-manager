@@ -269,7 +269,7 @@ Live AMS contents of one Bambu printer (fork feature, see [ams.md](ams.md)), fro
 
 (`ams.external` and the other trays omitted.) The response also carries `filament_options`, the Generic presets a slot can be set to (`[{ "id": "GFL99", "name": "Generic PLA", "type": "PLA", "tempMin": 190, "tempMax": 240 }, ...]`, see `server/bambu-filaments.js`).
 
-`slot` is `(ams_id * 4) + tray_id`, the same number a G-code's `ams_slot` uses. `preset` is the filament profile id the printer stores for the tray (`tray_info_idx`). `remain` is the percentage left, reported only for Bambu RFID spools (`null` for other brands). `active` marks the tray the printer is feeding from now. `connected` is `false` (and `ams` `null`) until the printer has sent its first report. When the printer is marked without AMS (`has_ams: 0`), `ams` and `connected` are `null`.
+`slot` is `(ams_id * 4) + tray_id`, the same number a G-code's `ams_slot` uses. `preset` is the filament profile id the printer stores for the tray (`tray_info_idx`). `remain` is the percentage left, reported only for Bambu RFID spools (`null` for other brands). `active` marks the tray the printer is feeding from now. `connected` is `false` (and `ams` `null`) until the printer has sent its first report. When the printer is marked without AMS (`has_ams: 0`), `ams.units` is empty and only `ams.external` is filled, so the external spool's material stays visible (it is what jobs are matched against, see [material-check.md](material-check.md)). The same applies to `ams` on `GET /api/printers`.
 
 | Status | When |
 |---|---|

@@ -884,5 +884,8 @@
  "left": "rimanenti",
  "ends": "finisce",
  "layer": "strato",
- "per plate": "per piatto"
+ "per plate": "per piatto",
+ "External spool: not set": "Bobina esterna: non impostata",
+ "The farm sends this printer no job that needs a material until the spool type is set on the printer": "Il farm non manda a questa stampante lavori con un materiale richiesto finché il tipo di bobina non è impostato sulla stampante",
+ "No material set for the external spool. Set it on the printer screen or in Bambu Studio: until then the farm sends this printer no job that needs a material.": "Nessun materiale impostato per la bobina esterna. Impostalo sullo schermo della stampante o in Bambu Studio: fino ad allora il farm non manda a questa stampante lavori con un materiale richiesto."
 }

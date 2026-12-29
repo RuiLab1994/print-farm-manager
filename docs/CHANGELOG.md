@@ -2,6 +2,21 @@
 
 ---
 
+## 2026-12-29: External spool material visible on Fleet and the printer page (fork)
+
+With the material check in place, the operator needs to see which material each P1S without AMS reports for its external spool: it decides which files the printer can receive, and on the farm it was PETG on N1 and N8 while the queued file was PLA. Before, printers set to "no AMS" showed nothing at all. The Fleet card now shows a chip with the external spool's material (amber "not set" when none is set), and the printer page shows the spool under the AMS card. Display only; nothing is sent to the printer. Not yet validated on hardware.
+
+### Changes
+- server/ams-display.js (new): `amsForDisplay`, external spool only for `has_ams = 0`
+- server/routes/printers.js, server/routes/ams.js: use it instead of returning `null` for printers without AMS
+- client/src/components/AmsView.jsx: `ExternalChip`, `externalOnly` mode, external spool shown in AmsPanel for `has_ams = 0`
+- client/src/pages/Fleet.jsx: passes `externalOnly` for printers without AMS
+- client/i18n/it.json: Italian for the new texts
+- server/tests/ams-route.test.js: printer without AMS returns its external spool
+- docs/ams.md, docs/api.md
+
+---
+
 ## 2026-12-29: A file only goes to a printer feeding the material it was sliced for (fork)
 
 The "Corone da 40" plates failed because the file was sliced for PLA and the farm sent it to P1S printers loaded with PETG. The farm already had a material rule, but nothing filled it in: the file had no required material and the printers had no loaded material, so everything matched. Now the material is read from the sliced file on upload (and once at startup for files already on the farm), and Bambu printers report what is in each slot, which the match uses for the slot the job will actually feed from. A missing or empty value blocks the job instead of wasting filament. Implemented from Bambu Studio source and OpenBambuAPI; not yet validated on hardware.

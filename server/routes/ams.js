@@ -8,6 +8,7 @@ const BAMBU_FILAMENTS = require('../bambu-filaments');
 module.exports = (db, driver = require('../drivers/bambu'), events = null) => {
   const router = express.Router({ mergeParams: true });
 
+  const { amsForDisplay } = require('../ams-display');
   const loadPrinter = id => db.prepare('SELECT * FROM printers WHERE id = ?').get(id);
 
   // GET /api/printers/:id/ams
@@ -15,10 +16,11 @@ module.exports = (db, driver = require('../drivers/bambu'), events = null) => {
     const printer = loadPrinter(req.params.id);
     if (!printer) return res.status(404).json({ error: 'Printer not found' });
     if (printer.type !== 'bambu') return res.status(400).json({ error: 'AMS is only available for Bambu printers' });
-    const ams = printer.has_ams === 0 ? null : driver.getAmsDetails(printer);
+    // Fork: a printer without AMS still shows its external spool (docs/ams.md).
+    const ams = amsForDisplay(driver.getAmsDetails(printer), printer.has_ams);
     res.json({
       has_ams: printer.has_ams ?? null,
-      connected: printer.has_ams === 0 ? null : ams !== null,
+      connected: ams !== null,
       ams,
       filament_options: BAMBU_FILAMENTS,
     });

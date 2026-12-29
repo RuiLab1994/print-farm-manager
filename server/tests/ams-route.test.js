@@ -40,10 +40,10 @@ describe('GET /api/printers/:id/ams', () => {
     expect(res.body).toMatchObject({ connected: false, ams: null });
   });
 
-  test('no AMS data when the printer is marked without AMS', async () => {
+  test('a printer marked without AMS shows only its external spool', async () => {
+    driver.getAmsDetails.mockReturnValue({ ...amsState(), external: { slot: -1, loaded: true, type: 'PETG', color: '#ffffff' } });
     const res = await request(app).get('/api/printers/3/ams');
-    expect(res.body).toMatchObject({ has_ams: 0, ams: null });
-    expect(driver.getAmsDetails).not.toHaveBeenCalled();
+    expect(res.body).toMatchObject({ has_ams: 0, connected: true, ams: { units: [], external: { loaded: true, type: 'PETG' } } });
   });
 
   test('400 for a non-Bambu printer, 404 for an unknown one', async () => {

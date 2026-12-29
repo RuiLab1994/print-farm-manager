@@ -176,7 +176,7 @@ function PrinterCard({ printer, selected, onToggleSelect, onSetReady, onBadPrint
       {printer.errors && printer.errors.length > 0 && <PrinterErrors errors={printer.errors} compact />}
 
       {/* AMS contents (Bambu; fork feature, docs/ams.md) */}
-      {printer.type === 'bambu' && printer.ams && <AmsView ams={printer.ams} compact />}
+      {printer.type === 'bambu' && printer.ams && <AmsView ams={printer.ams} compact externalOnly={printer.has_ams === 0} />}
 
       {/* Camera thumbnail (Bambu A1/P1, toggled from the page header; fork feature) */}
       {showCamera && printer.type === 'bambu' && (
