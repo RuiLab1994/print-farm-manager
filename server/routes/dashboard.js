@@ -118,6 +118,14 @@ module.exports = (db) => {
       LIMIT 12
     `).all();
 
+    // Fork: estimated finish per active project, from the Schedule projection.
+    try {
+      const etas = require('../project-eta').projectEtas(db, projectsWithParts.map(p => p.id));
+      for (const p of projectsWithParts) p.eta = etas.get(p.id) || null;
+    } catch (err) {
+      console.error('[dashboard] project ETA failed:', err.message);
+    }
+
     res.json({
       stats: {
         printing,

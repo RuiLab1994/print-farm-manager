@@ -11,9 +11,12 @@ beforeEach(() => {
   db = new Database(':memory:');
   db.exec(`
     CREATE TABLE printers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, type TEXT, status TEXT DEFAULT 'IDLE',
-      is_held INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, has_ams INTEGER, manual_print INTEGER DEFAULT 0, serial_number TEXT DEFAULT 'SN');
-    CREATE TABLE jobs (id INTEGER PRIMARY KEY, printer_id INTEGER, status TEXT);
-    CREATE TABLE parts (id INTEGER PRIMARY KEY, completed_qty INTEGER DEFAULT 0);
+      is_held INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, has_ams INTEGER, manual_print INTEGER DEFAULT 0, serial_number TEXT DEFAULT 'SN',
+      job_name TEXT, job_progress REAL, job_time_remaining INTEGER);
+    CREATE TABLE jobs (id INTEGER PRIMARY KEY, printer_id INTEGER, status TEXT, part_id INTEGER, parts_per_plate INTEGER DEFAULT 1,
+      started_at INTEGER, created_at INTEGER DEFAULT 0);
+    CREATE TABLE parts (id INTEGER PRIMARY KEY, name TEXT, project_id INTEGER, completed_qty INTEGER DEFAULT 0);
+    CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT);
   `);
   db.prepare("INSERT INTO printers (name, type) VALUES ('N3', 'bambu')").run();
   db.prepare("INSERT INTO printers (name, type) VALUES ('MK4', 'prusa')").run();
@@ -37,6 +40,18 @@ describe('GET telemetry', () => {
     const res = await request(app).get('/api/printers/1/telemetry');
     expect(res.body).toMatchObject({ supported: true, manual_print: 0, can_free_print: true, telemetry: { nozzle: { temp: 220 } } });
   });
+  test('current print: file, progress and the farm job with part and project', async () => {
+    db.prepare("UPDATE printers SET job_name = 'corone.gcode', job_progress = 56, job_time_remaining = 6180 WHERE id = 1").run();
+    db.prepare("INSERT INTO projects VALUES (1, 'Mercede 40cm')").run();
+    db.prepare("INSERT INTO parts (id, name, project_id) VALUES (3, 'Corone da 40', 1)").run();
+    db.prepare("INSERT INTO jobs (id, printer_id, status, part_id, parts_per_plate) VALUES (12, 1, 'printing', 3, 2)").run();
+    const res = await request(app).get('/api/printers/1/telemetry');
+    expect(res.body.current).toEqual({
+      file: 'corone.gcode', progress: 56, remaining_secs: 6180,
+      job: expect.objectContaining({ id: 12, part_name: 'Corone da 40', project_name: 'Mercede 40cm', parts_per_plate: 2 }),
+    });
+  });
+
   test('unsupported driver and unknown printer', async () => {
     expect((await request(app).get('/api/printers/2/telemetry')).body.supported).toBe(false);
     expect((await request(app).get('/api/printers/9/telemetry')).status).toBe(404);

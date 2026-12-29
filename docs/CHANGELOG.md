@@ -2,6 +2,22 @@
 
 ---
 
+## 2026-12-29: Current print on the printer page, project finish estimate, missing Italian (fork)
+
+Three requests from the operator. The printer page did not say which file was printing: the "Printer live" card now opens with the current print (file, farm job with part and project or free print, progress bar, time left, expected finish, layer). The Dashboard now shows when each active project is expected to finish, taken from the Schedule projection so it follows the same rules as the Schedule page (approximate when print times are unknown; "more than 7 days" or "no matching printer" when no date can be given). And the yellow dispatch explanations on Print Queue and Projects ("Jobs already printing cover the remaining...") and some printer history notes were still in English: they come from the server and are now in the dictionary.
+
+Display only; tested with route tests, a mocked projection and a browser check on the demo database.
+
+### Changes
+- `server/routes/printer-control.js`: `current` (file, progress, time left, farm job) in telemetry.
+- `server/project-eta.js` (new), `server/routes/dashboard.js`: `eta` per active project.
+- `server/projection.js`: `project_id` on `unscheduled` entries (additive).
+- `client/src/components/PrinterLivePanel.jsx`: current print block.
+- `client/src/pages/Dashboard.jsx`: finish estimate on project cards.
+- `client/i18n/it.json`: dispatch diagnostics, history notes, new text.
+- `server/tests/printer-control.test.js` (+1), `server/tests/project-eta.test.js` (new).
+- `docs/web-app.md`, `docs/api.md`.
+
 ## 2026-12-29: Live values, printer controls and free prints (fork)
 
 The operator wants on the farm page what the printer screen shows, and quick Pause / Resume / Stop, plus starting a print from a file. The printer page of Bambu printers now has a "Printer live" card: nozzle and bed temperatures (chamber on printers with a sensor), layer, speed mode, the three fans, Wi-Fi signal and chamber light, refreshed every 5 s; buttons for Pause, Resume, Stop (with confirmation) and the light; and "Free print", which uploads a `.3mf` and starts it at once.

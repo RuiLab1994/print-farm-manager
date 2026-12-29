@@ -109,6 +109,32 @@ function RowSummary({ group }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 
+// Estimated project finish (fork feature): from the Schedule projection, so it follows
+// the same priorities, print times, changeovers and staffed hours.
+function ProjectEta({ eta }) {
+  if (!eta) return null;
+  let text, color = '#94a3b8', title;
+  if (eta.status === 'scheduled') {
+    const d = new Date(eta.at);
+    const sameDay = d.toDateString() === new Date().toDateString();
+    const when = sameDay
+      ? d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+      : d.toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    text = eta.approximate ? `Ends about ${when}` : `Ends ${when}`;
+    color = '#7dd3fc';
+    title = eta.approximate
+      ? 'Some plates have no known print time and use the 2 h default: the date is approximate'
+      : 'From the Schedule projection: priorities, print times, changeovers and staffed hours';
+  } else if (eta.status === 'beyond_horizon') {
+    text = 'Ends in more than 7 days'; color = '#fcd34d';
+  } else if (eta.status === 'no_printer') {
+    text = 'No finish date: a part has no matching printer'; color = '#fca5a5';
+  } else {
+    return null;
+  }
+  return <span title={title} style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color }}>{text}</span>;
+}
+
 export default function Dashboard() {
   const [data,  setData]  = useState(null);
   const [clock, setClock] = useState(new Date());
@@ -375,6 +401,8 @@ export default function Dashboard() {
                       }}>
                         ACTIVE
                       </span>
+                      {/* Fork: estimated finish from the Schedule projection */}
+                      <ProjectEta eta={proj.eta} />
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

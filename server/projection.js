@@ -389,7 +389,7 @@ function projectSchedule(db, options = {}) {
   const unscheduled = [];
   for (const part of db.prepare(`
     SELECT parts.id, parts.name, parts.target_qty, parts.completed_qty,
-           projects.name AS project_name
+           projects.id AS project_id, projects.name AS project_name
     FROM parts JOIN projects ON projects.id = parts.project_id
     WHERE parts.status = 'open' AND projects.status = 'active'
     ORDER BY projects.priority ASC, parts.sort_order ASC
@@ -399,6 +399,7 @@ function projectSchedule(db, options = {}) {
     unscheduled.push({
       part_id: part.id,
       part_name: part.name,
+      project_id: part.project_id,
       project_name: part.project_name,
       remaining_qty: remaining,
       reason: truncated ? 'beyond_horizon' : 'no_eligible_printer',

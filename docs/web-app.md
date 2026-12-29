@@ -439,3 +439,10 @@ npm run dev     # starts Vite on port 5173
 ```
 
 The server must also be running for API calls to succeed.
+
+
+## Project finish estimate (fork)
+
+Each active project on the Dashboard shows when it is expected to finish ("Fine prevista"). `server/project-eta.js` runs the Schedule projection (`server/projection.js`) over its full 7-day window and takes the end of the project's last projected plate, so the estimate follows the same priorities, print-time estimates, changeovers and staffed hours as the Schedule page. It is marked approximate when a plate has no known print time (2 h default). When work does not fit in 7 days the card says so; when an open part has no eligible printer there is no date. `GET /api/dashboard` adds `eta` to each active project (`{ status: "scheduled" | "beyond_horizon" | "no_printer" | "done", at, approximate, remaining_qty }`); `GET /api/schedule` adds `project_id` to each `unscheduled` entry.
+
+The printer page also shows what is printing now (file, farm job with part and project, or free print, progress, time left, expected finish, layer), from `current` in `GET /api/printers/:id/telemetry`.

@@ -333,6 +333,12 @@ Live values of a Bambu printer (fork, see [printer-control.md](printer-control.m
 ```json
 {
   "supported": true,
+  "current": {
+    "file": "coronemercede40.gcode",
+    "progress": 56,
+    "remaining_secs": 6180,
+    "job": { "id": 12, "status": "printing", "parts_per_plate": 2, "started_at": 1798539973107, "part_name": "Corone da 40", "project_name": "Mercede 40cm" }
+  },
   "status": "PRINTING",
   "is_held": 0,
   "manual_print": 0,
@@ -350,7 +356,7 @@ Live values of a Bambu printer (fork, see [printer-control.md](printer-control.m
 }
 ```
 
-`telemetry` is `null` until the printer has reported; `supported` is `false` for printer types without live values (everything except Bambu today). 404 if the printer does not exist.
+`current` is what the printer reports it is printing (`file`, `progress`, `remaining_secs` from the printer row) and the farm job in progress on it with its part and project (`job`, `null` for a free print or a print started outside the farm). `telemetry` is `null` until the printer has reported; `supported` is `false` for printer types without live values (everything except Bambu today). 404 if the printer does not exist.
 
 ### `POST /api/printers/:id/control`
 

@@ -38,8 +38,22 @@ module.exports = (db, scheduler, { getDriver = require('../drivers').getDriver, 
     if (!printer) return res.status(404).json({ error: 'Printer not found' });
     const driver = driverFor(printer);
     const supported = !!driver && typeof driver.getTelemetry === 'function';
+    // What the printer is printing: the farm job (part, project) when there is one,
+    // plus the file, progress and time left the printer reports.
+    const job = db.prepare(`
+      SELECT j.id, j.status, j.parts_per_plate, j.started_at, p.name AS part_name, pr.name AS project_name
+      FROM jobs j JOIN parts p ON p.id = j.part_id JOIN projects pr ON pr.id = p.project_id
+      WHERE j.printer_id = ? AND j.status IN ('uploading', 'printing')
+      ORDER BY j.created_at DESC LIMIT 1
+    `).get(printer.id) || null;
     res.json({
       supported,
+      current: {
+        file: printer.job_name || null,
+        progress: printer.job_progress ?? null,
+        remaining_secs: printer.job_time_remaining ?? null,
+        job,
+      },
       telemetry: supported ? driver.getTelemetry(printer) : null,
       status: printer.status,
       is_held: printer.is_held,

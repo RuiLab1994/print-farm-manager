@@ -35,6 +35,53 @@ const btn = (bg, color = '#fff', disabled = false) => ({
   cursor: disabled ? 'not-allowed' : 'pointer',
 });
 
+function fmtDuration(secs) {
+  if (secs == null || secs < 0) return null;
+  const h = Math.floor(secs / 3600), m = Math.round((secs % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+// What is on the printer now: file, farm job (part, project) or free print, progress,
+// time left and expected finish. Hidden when the printer is not printing.
+function CurrentPrint({ current, status, manual, layer, totalLayers }) {
+  const active = status === 'PRINTING' || status === 'PAUSED' || current?.job?.status === 'uploading';
+  if (!current || !active) return null;
+  const pct = current.progress != null ? Math.round(current.progress) : null;
+  const left = fmtDuration(current.remaining_secs);
+  const endsAt = current.remaining_secs != null
+    ? new Date(Date.now() + current.remaining_secs * 1000).toLocaleTimeString('it-IT', { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+    : null;
+  const job = current.job;
+  return (
+    <div style={{ background: '#0a0f1a', border: '1px solid #1e2433', borderRadius: 6, padding: '10px 12px', marginBottom: 12 }}>
+      <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+        {status === 'PAUSED' ? 'Paused' : job?.status === 'uploading' ? 'Sending file' : 'Now printing'}
+      </div>
+      <div style={{ fontFamily: 'monospace', fontSize: 14, color: '#e2e8f0', marginTop: 4, wordBreak: 'break-all' }}>
+        {current.file || '-'}
+      </div>
+      <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
+        {job
+          ? <>{job.part_name} · {job.project_name} · <span style={{ color: '#64748b' }}>job #{job.id}, {job.parts_per_plate} per plate</span></>
+          : manual ? 'Free print (not counted)' : 'Not started by the farm (not counted)'}
+      </div>
+      {pct != null && (
+        <div style={{ marginTop: 8 }}>
+          <div style={{ height: 6, background: '#1e2433', borderRadius: 3, overflow: 'hidden' }}>
+            <div style={{ width: `${pct}%`, height: '100%', background: status === 'PAUSED' ? '#b45309' : '#2563eb' }} />
+          </div>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12, color: '#94a3b8', marginTop: 5 }}>
+            <span style={{ color: '#e2e8f0', fontWeight: 600 }}>{pct}%</span>
+            {left && <span>{left} left</span>}
+            {endsAt && <span>ends {endsAt}</span>}
+            {totalLayers ? <span>layer {layer ?? 0} / {totalLayers}</span> : null}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function PrinterLivePanel({ printer, onChanged }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(null);
@@ -163,6 +210,8 @@ export default function PrinterLivePanel({ printer, onChanged }) {
         <div style={{ fontSize: 13, fontWeight: 600, color: '#94a3b8' }}>Printer live</div>
         {t && !t.connected && <span style={{ fontSize: 11, color: '#fca5a5' }}>not connected: values may be old</span>}
       </div>
+
+      <CurrentPrint current={data.current} status={status} manual={manual} layer={t?.layer} totalLayers={t?.totalLayers} />
 
       {!t ? (
         <div style={{ fontSize: 13, color: '#64748b' }}>Waiting for the printer to report…</div>
