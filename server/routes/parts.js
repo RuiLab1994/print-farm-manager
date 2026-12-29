@@ -5,7 +5,7 @@ const partLedger = require('../partLedger');
 const router  = express.Router();
 
 const { normalizePrintTime } = require('../estimate-input');
-const { candidateSql, PROJECTION_COLUMNS } = require('../candidate-query');
+const { candidateSql, PROJECTION_COLUMNS, materialBinds, materialMatches, effectiveMaterial } = require('../candidate-query');
 const { fingerprint } = require('../schedule-state');
 
 const GCODE_DIR = path.join(__dirname, '..', 'gcode');
@@ -73,7 +73,7 @@ module.exports = (db, scheduler = null) => {
     const skip = [];
     while (true) {
       const row = db.prepare(candidateSql(PROJECTION_COLUMNS, skip.length)).get(
-        printer.model, printer.group_name, printer.loaded_material, printer.loaded_color, ...skip
+        printer.model, printer.group_name, ...materialBinds(printer), printer.loaded_color, ...skip
       );
       if (!row) return null;
       const remaining = Math.max(0, row.target_qty - row.completed_qty);
@@ -105,10 +105,10 @@ module.exports = (db, scheduler = null) => {
   // One printer's standing against one G-code's targeting. States are checked in the
   // same order the prose reasons use (group, then filament, then availability) so the
   // list and the sentence above it never disagree about why a printer is out.
-  function describePrinter(ctx, p, partId, { requiredMaterial, requiredColor, allowedGroups }) {
+  function describePrinter(ctx, p, partId, { requiredMaterial, requiredColor, allowedGroups, amsSlot }) {
     let state;
     if (allowedGroups && !allowedGroups.includes(p.group_name))          state = 'wrong_group';
-    else if ((requiredMaterial && p.loaded_material !== requiredMaterial) ||
+    else if (!materialMatches(requiredMaterial, p, amsSlot) ||
              (requiredColor    && p.loaded_color    !== requiredColor))  state = 'wrong_filament';
     else if (p.is_held === 1)                                            state = 'held';
     else if (!isDispatchReady(p) || ctx.busyPrinterIds.has(p.id))        state = 'busy';
@@ -134,7 +134,9 @@ module.exports = (db, scheduler = null) => {
       status:          p.status,
       is_held:         p.is_held,
       group_name:      p.group_name,
-      loaded_material: p.loaded_material,
+      // Fork: the material this G-code would actually be fed from (live Bambu report
+      // for its slot, or the manual value), so the list explains a material mismatch.
+      loaded_material: effectiveMaterial(p, amsSlot),
       loaded_color:    p.loaded_color,
       state,
       next_up:         nextUp,
@@ -197,7 +199,7 @@ module.exports = (db, scheduler = null) => {
         required_material: requiredMaterial,
         required_color:    requiredColor,
         allowed_groups:    allowedGroups,
-        printers:          modelPrinters.map(p => describePrinter(ctx, p, part.id, { requiredMaterial, requiredColor, allowedGroups })),
+        printers:          modelPrinters.map(p => describePrinter(ctx, p, part.id, { requiredMaterial, requiredColor, allowedGroups, amsSlot: gc.ams_slot })),
         mismatch:          null,
       };
       gcodeDetails.push(detail);
@@ -216,7 +218,7 @@ module.exports = (db, scheduler = null) => {
       }
 
       const materialOk = groupOk.filter(p =>
-        (!requiredMaterial || p.loaded_material === requiredMaterial) &&
+        materialMatches(requiredMaterial, p, gc.ams_slot) &&
         (!requiredColor    || p.loaded_color    === requiredColor)
       );
       if (materialOk.length === 0) {

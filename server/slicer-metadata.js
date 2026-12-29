@@ -31,6 +31,12 @@
 //      (both from src/libslic3r/GCode/GCodeProcessor.cpp)
 //      Both:        "; total filament used [g] = 45.67"  (src/libslic3r/GCode.cpp)
 //
+//    Fork: the plate's <filament type="..."> entries also give the material the file was
+//    sliced for (FILAMENT_TYPE_TAG = "type" in Bambu Studio bbs_3mf.cpp). G-code carries
+//    the same in its dumped config as "; filament_type = PLA" (";"-separated per
+//    extruder). Only a single distinct type is reported; a multi-material file reports
+//    none, because the farm feeds one spool per job.
+//
 // 3. .bgcode: not parsed. Prusa's binary container needs its own block reader plus
 //    heatshrink decompression; callers fall back to the filename parse. Say "unknown"
 //    rather than guess.
@@ -80,13 +86,26 @@ function metadataValue(block, key) {
   return m ? m[1] : null;
 }
 
-// Returns { est_print_secs, material_grams } with null for anything not found.
+// One material, or null when there is none or more than one distinct type.
+function singleMaterial(types) {
+  const distinct = [...new Set(types.map(t => String(t).trim().toUpperCase()).filter(Boolean))];
+  return distinct.length === 1 ? distinct[0] : null;
+}
+
+// Returns { est_print_secs, material_grams, filament_type } with null for anything not found.
 function parseSliceInfoConfig(xml) {
-  const result = { est_print_secs: null, material_grams: null };
+  const result = { est_print_secs: null, material_grams: null, filament_type: null };
   if (typeof xml !== 'string') return result;
 
   const plate = selectPlateBlock(xml);
   if (!plate) return result;
+
+  const types = [];
+  for (const tag of plate.match(/<filament\b[^>]*>/gi) || []) {
+    const m = tag.match(/\btype\s*=\s*"([^"]*)"/i);
+    if (m) types.push(m[1]);
+  }
+  result.filament_type = singleMaterial(types);
 
   // "prediction" is already whole seconds; parse it as an integer rather than running it
   // through the duration parser, which expects unit suffixes.
@@ -117,10 +136,13 @@ function sumGramsList(raw) {
   return nums.reduce((a, b) => a + b, 0);
 }
 
-// Returns { est_print_secs, material_grams } from plain G-code comment text.
+// Returns { est_print_secs, material_grams, filament_type } from plain G-code comment text.
 function parseGcodeComments(text) {
-  const result = { est_print_secs: null, material_grams: null };
+  const result = { est_print_secs: null, material_grams: null, filament_type: null };
   if (typeof text !== 'string') return result;
+
+  const ft = text.match(/^;\s*filament_type\s*=\s*([^\n]+)$/im);
+  if (ft) result.filament_type = singleMaterial(ft[1].split(/[;,]/));
 
   // Orca/Bambu first: when both appear, "total estimated time" is the number that
   // includes filament changes, so it is the one that matches wall-clock.
@@ -181,7 +203,7 @@ function readSlicerMetadata(filePath, originalName = filePath) {
     } catch (_) {
       xmlBuf = null;
     }
-    if (!xmlBuf) return { est_print_secs: null, material_grams: null, source: 'none' };
+    if (!xmlBuf) return { est_print_secs: null, material_grams: null, filament_type: null, source: 'none' };
     const parsed = parseSliceInfoConfig(xmlBuf.toString('utf8'));
     const found = parsed.est_print_secs !== null || parsed.material_grams !== null;
     return { ...parsed, source: found ? '3mf' : 'none' };
@@ -194,7 +216,7 @@ function readSlicerMetadata(filePath, originalName = filePath) {
   }
 
   // .bgcode and anything else: not parseable here by design.
-  return { est_print_secs: null, material_grams: null, source: 'none' };
+  return { est_print_secs: null, material_grams: null, filament_type: null, source: 'none' };
 }
 
 module.exports = {

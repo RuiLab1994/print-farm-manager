@@ -49,6 +49,42 @@ class PrinterPoller extends EventEmitter {
     this.emit('pollComplete');
   }
 
+  // Fork (docs/material-check.md): keep printers.live_filaments in step with what a
+  // Bambu printer reports in each slot ({"-1": external spool, "0".."15": AMS trays}),
+  // so the scheduler only sends a file to a printer feeding the material it was sliced
+  // for. NULL while the printer is not reporting (not connected): the manual
+  // loaded_material applies then. Display only otherwise; no job or count is touched.
+  // Returns true when a reporting printer's spools changed (both before and after are
+  // reports, so a connect or disconnect does not count).
+  _syncLiveFilaments(printer, driver) {
+    if (typeof driver.getAmsDetails !== 'function') return false;
+    let next = null;
+    try {
+      const d = driver.getAmsDetails(printer);
+      if (d) {
+        const map = {};
+        if (d.external?.loaded && d.external.type) map['-1'] = String(d.external.type).toUpperCase();
+        for (const unit of d.units || []) {
+          for (const tray of unit.trays || []) {
+            if (tray.loaded && tray.type) map[String(tray.slot)] = String(tray.type).toUpperCase();
+          }
+        }
+        next = JSON.stringify(map);
+      }
+    } catch (_) {
+      next = null;
+    }
+    const prev = printer.live_filaments ?? null;
+    if (prev === next) return false;
+    try {
+      this.db.prepare('UPDATE printers SET live_filaments = ? WHERE id = ?').run(next, printer.id);
+      printer.live_filaments = next;
+    } catch (_) {
+      return false; // Older schema in tests: no live_filaments column.
+    }
+    return prev !== null && next !== null;
+  }
+
   async _pollPrinter(printer) {
     const previousStatus = printer.status;
     let newStatus;
@@ -65,6 +101,8 @@ class PrinterPoller extends EventEmitter {
     }
     const result = await driver.getStatus(printer);
     newStatus = result.status;
+
+    const filamentsChanged = this._syncLiveFilaments(printer, driver);
     jobProgress = result.progress;
     jobTimeRemaining = result.timeRemaining;
 
@@ -137,6 +175,10 @@ class PrinterPoller extends EventEmitter {
         .prepare('UPDATE printers SET job_name = ?, job_progress = ?, job_time_remaining = ? WHERE id = ?')
         .run(jobName, jobProgress, jobTimeRemaining, printer.id);
     }
+
+    // Fork: a spool change can make an already-free printer match waiting work. Emitted
+    // after the status write so the scheduler's sweep sees this poll's status.
+    if (filamentsChanged) this.emit('filamentsChanged', { printer });
   }
 }
 

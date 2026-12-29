@@ -723,7 +723,7 @@ Returns `404` if not found.
 
 Optional query param `?part_id=N` to filter by part.
 
-Returns all G-code records. Each record includes `part_id`, `printer_model`, `filename`, `filepath`, `parts_per_plate`, `est_print_secs`, `material_grams`, `ams_slot`, `allowed_groups`, `required_material`, `required_color`, `created_at`.
+Returns all G-code records. Each record includes `part_id`, `printer_model`, `filename`, `filepath`, `parts_per_plate`, `est_print_secs`, `material_grams`, `ams_slot`, `allowed_groups`, `required_material`, `required_color`, `detected_material` (fork: material read from the sliced file, `''` when none was found, `NULL` when not read yet), `created_at`.
 
 `filepath` stores only the filename (not an absolute path) — the server resolves the full path at runtime using its own `server/gcode/` directory. This makes the DB portable across machines.
 
@@ -761,7 +761,7 @@ Upload a G-code file and create a DB record. `Content-Type: multipart/form-data`
 - `material_grams` (optional): per-plate material weight in grams; same fallback rule
 - `ams_slot` (optional) — Bambu only
 - `allowed_groups` (optional): JSON array string e.g. `'["Rack A","Rack B"]'`; restricts dispatch to printers in one of these groups. Omitted or empty means unrestricted at the G-code level (falls back to the project's `allowed_groups`, if any; see `PUT /api/projects/:id/groups`)
-- `required_material` / `required_color` (optional): overrides the project's defaults for this G-code specifically
+- `required_material` / `required_color` (optional): overrides the project's defaults for this G-code specifically. Fork: when `required_material` is omitted or empty, the material the file was sliced for (Bambu/Orca `.3mf` `slice_info.config`, or the `; filament_type =` G-code comment) is used instead, if the file names exactly one. See [material-check.md](material-check.md)
 
 Returns `201` with created G-code record. Returns `409` if a G-code for this `(part_id, printer_model)` combination already exists.
 

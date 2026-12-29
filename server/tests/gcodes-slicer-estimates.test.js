@@ -59,7 +59,7 @@ beforeEach(() => {
       part_id INTEGER NOT NULL REFERENCES parts(id),
       printer_model TEXT NOT NULL, filename TEXT NOT NULL, filepath TEXT NOT NULL,
       parts_per_plate INTEGER NOT NULL, est_print_secs INTEGER, material_grams REAL,
-      ams_slot INTEGER, allowed_groups TEXT, required_material TEXT, required_color TEXT,
+      ams_slot INTEGER, allowed_groups TEXT, required_material TEXT, required_color TEXT, detected_material TEXT,
       created_at INTEGER NOT NULL
     );
     CREATE TABLE jobs (
@@ -154,5 +154,26 @@ describe('estimates read from the uploaded file', () => {
     expect(res.status).toBe(201);
     expect(res.body.est_print_secs).toBeNull();
     expect(res.body.material_grams).toBeNull();
+  });
+});
+
+// Fork (docs/material-check.md)
+describe('material read from the uploaded file', () => {
+  const sliced = () => buildZip({
+    'Metadata/slice_info.config': buildSliceInfoConfig({}),
+    'Metadata/plate_1.gcode': 'G28\n',
+  });
+
+  test('the sliced-for material becomes the required material when none was chosen', async () => {
+    const res = track(await upload('corone.gcode.3mf', sliced()));
+    expect(res.status).toBe(201);
+    expect(res.body.required_material).toBe('PLA');
+    expect(res.body.detected_material).toBe('PLA');
+  });
+
+  test("the operator's explicit choice wins", async () => {
+    const res = track(await upload('corone.gcode.3mf', sliced(), { required_material: 'PETG' }));
+    expect(res.body.required_material).toBe('PETG');
+    expect(res.body.detected_material).toBe('PLA');
   });
 });

@@ -111,6 +111,11 @@ try { db.exec('ALTER TABLE printers ADD COLUMN manual_print INTEGER DEFAULT 0');
 try { db.exec('ALTER TABLE gcodes ADD COLUMN allowed_groups TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE gcodes ADD COLUMN required_material TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE gcodes ADD COLUMN required_color TEXT'); } catch (_) {}
+// Fork (docs/material-check.md): material read from the sliced file ('' = read, none found;
+// NULL = never read, picked up once by server/material-backfill.js) and the filament a
+// Bambu printer reports per slot (JSON {"-1": "PETG", "0": "PLA"}, NULL = not reported).
+try { db.exec('ALTER TABLE gcodes ADD COLUMN detected_material TEXT'); } catch (_) {}
+try { db.exec('ALTER TABLE printers ADD COLUMN live_filaments TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE projects ADD COLUMN required_material TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE projects ADD COLUMN required_color TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE projects ADD COLUMN allowed_groups TEXT'); } catch (_) {}

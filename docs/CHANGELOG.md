@@ -2,6 +2,24 @@
 
 ---
 
+## 2026-12-29: A file only goes to a printer feeding the material it was sliced for (fork)
+
+The "Corone da 40" plates failed because the file was sliced for PLA and the farm sent it to P1S printers loaded with PETG. The farm already had a material rule, but nothing filled it in: the file had no required material and the printers had no loaded material, so everything matched. Now the material is read from the sliced file on upload (and once at startup for files already on the farm), and Bambu printers report what is in each slot, which the match uses for the slot the job will actually feed from. A missing or empty value blocks the job instead of wasting filament. Implemented from Bambu Studio source and OpenBambuAPI; not yet validated on hardware.
+
+### Changes
+- server/slicer-metadata.js: `filament_type` from `slice_info.config` and the G-code `; filament_type =` comment
+- server/routes/gcodes.js: upload uses the detected material when none was chosen; stores `detected_material`
+- server/material-backfill.js, server/index.js: one-time read of files uploaded earlier
+- server/db.js: additive columns `gcodes.detected_material`, `printers.live_filaments`
+- server/poller.js: `_syncLiveFilaments` keeps `printers.live_filaments`; emits `filamentsChanged` on a real spool change
+- server/scheduler.js: live material binds; sweep on `filamentsChanged`
+- server/candidate-query.js: material expression per slot, `materialBinds`, `effectiveMaterial`, `materialMatches`
+- server/projection.js, server/routes/parts.js, server/schedule-state.js: same rule in the projection, queue diagnostics and fingerprint
+- server/tests/material-check.test.js, poller-live-filaments.test.js, slicer-metadata.test.js, gcodes-slicer-estimates.test.js, backup-restore.test.js: coverage; dispatch-status and print-queue test schemas gained `ams_slot`
+- docs/material-check.md (new), docs/api.md, docs/README.md, CLAUDE.md
+
+---
+
 ## 2026-12-29: A stopped print is reprinted on another free printer right away (fork)
 
 An operator stopped a "Corone da 40" plate on Bambu-N1 because the print was failing. The job was cancelled correctly and the part went back into the queue, but two printers (N3 and N9) were already free in FINISHED after Set Ready, and nothing handed them the work: dispatch only fires when a printer newly becomes IDLE, on project activation, or at startup. The plate sat waiting. The scheduler now sweeps free printers as soon as a stop cancels a farm job. Part counts are unchanged; the stopped printer stays held until the operator confirms it.

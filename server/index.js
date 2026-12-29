@@ -111,6 +111,10 @@ const server = app.listen(PORT, () => {
   poller.start();
   backup.start(db);
 
+  // Fork (docs/material-check.md): files uploaded before material detection existed get
+  // their sliced-for material read once, before the first dispatch sweep.
+  require('./material-backfill').backfillDetectedMaterials(db);
+
   // Wait for the first poll to complete before sweeping — ensures DB status reflects
   // live printer state rather than whatever was last persisted before shutdown.
   // This prevents dispatching to a printer that started printing while the server was down.

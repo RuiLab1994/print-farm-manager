@@ -75,7 +75,7 @@ describe('zip-reader', () => {
 describe('parseSliceInfoConfig', () => {
   test('reads prediction as seconds and weight as grams', () => {
     expect(parseSliceInfoConfig(buildSliceInfoConfig({ predictionSecs: 4383, weightGrams: 17.24 })))
-      .toEqual({ est_print_secs: 4383, material_grams: 17.24 });
+      .toMatchObject({ est_print_secs: 4383, material_grams: 17.24 });
   });
 
   test('picks the plate the farm prints when several are present', () => {
@@ -95,7 +95,7 @@ describe('parseSliceInfoConfig', () => {
       '  </plate>',
       '</config>',
     ].join('\n');
-    expect(parseSliceInfoConfig(xml)).toEqual({ est_print_secs: 1234, material_grams: 12.5 });
+    expect(parseSliceInfoConfig(xml)).toMatchObject({ est_print_secs: 1234, material_grams: 12.5 });
   });
 
   test('accepts a lone plate that carries no index', () => {
@@ -110,25 +110,25 @@ describe('parseSliceInfoConfig', () => {
       '  <plate><metadata key="index" value="4"/><metadata key="prediction" value="20"/></plate>',
       '</config>',
     ].join('\n');
-    expect(parseSliceInfoConfig(xml)).toEqual({ est_print_secs: null, material_grams: null });
+    expect(parseSliceInfoConfig(xml)).toMatchObject({ est_print_secs: null, material_grams: null });
   });
 
   test('a missing weight is unknown, not zero', () => {
     const xml = buildSliceInfoConfig({ predictionSecs: 300, weightGrams: null });
-    expect(parseSliceInfoConfig(xml)).toEqual({ est_print_secs: 300, material_grams: null });
+    expect(parseSliceInfoConfig(xml)).toMatchObject({ est_print_secs: 300, material_grams: null });
   });
 
   test('junk values are rejected rather than coerced', () => {
     const xml = '<config><plate><metadata key="index" value="1"/>' +
                 '<metadata key="prediction" value="soon"/>' +
                 '<metadata key="weight" value="heavy"/></plate></config>';
-    expect(parseSliceInfoConfig(xml)).toEqual({ est_print_secs: null, material_grams: null });
+    expect(parseSliceInfoConfig(xml)).toMatchObject({ est_print_secs: null, material_grams: null });
   });
 
   test('empty and malformed input yields nulls', () => {
-    expect(parseSliceInfoConfig('')).toEqual({ est_print_secs: null, material_grams: null });
-    expect(parseSliceInfoConfig('<config></config>')).toEqual({ est_print_secs: null, material_grams: null });
-    expect(parseSliceInfoConfig(null)).toEqual({ est_print_secs: null, material_grams: null });
+    expect(parseSliceInfoConfig('')).toMatchObject({ est_print_secs: null, material_grams: null });
+    expect(parseSliceInfoConfig('<config></config>')).toMatchObject({ est_print_secs: null, material_grams: null });
+    expect(parseSliceInfoConfig(null)).toMatchObject({ est_print_secs: null, material_grams: null });
   });
 });
 
@@ -161,7 +161,7 @@ describe('parseGcodeComments', () => {
       '; estimated printing time (normal mode) = 1h 13m 3s',
       '; estimated printing time (silent mode) = 1h 20m 0s',
     ].join('\n');
-    expect(parseGcodeComments(text)).toEqual({ est_print_secs: 4383, material_grams: 45.67 });
+    expect(parseGcodeComments(text)).toMatchObject({ est_print_secs: 4383, material_grams: 45.67 });
   });
 
   test('reads the Orca and Bambu form', () => {
@@ -169,7 +169,7 @@ describe('parseGcodeComments', () => {
       '; model printing time: 1h 10m 0s; total estimated time: 1h 13m 3s',
       '; total filament used [g] = 17.24',
     ].join('\n');
-    expect(parseGcodeComments(text)).toEqual({ est_print_secs: 4383, material_grams: 17.24 });
+    expect(parseGcodeComments(text)).toMatchObject({ est_print_secs: 4383, material_grams: 17.24 });
   });
 
   test('prefers the total over the silent-mode estimate', () => {
@@ -191,7 +191,7 @@ describe('parseGcodeComments', () => {
 
   test('a file with no such comments yields nulls', () => {
     expect(parseGcodeComments('G28\nG1 X0 Y0\nM104 S200\n'))
-      .toEqual({ est_print_secs: null, material_grams: null });
+      .toMatchObject({ est_print_secs: null, material_grams: null });
   });
 });
 
@@ -206,7 +206,7 @@ describe('readSlicerMetadata', () => {
     }, { deflate: true });
     const file = writeTemp('sliced.3mf', buf);
 
-    expect(readSlicerMetadata(file, 'sliced.3mf')).toEqual({
+    expect(readSlicerMetadata(file, 'sliced.3mf')).toMatchObject({
       est_print_secs: 7380,
       material_grams: 52.5,
       source: '3mf',
@@ -215,7 +215,7 @@ describe('readSlicerMetadata', () => {
 
   test('a .3mf with no slice_info reports nothing found', () => {
     const file = writeTemp('bare.3mf', buildZip({ '3D/3dmodel.model': '<model/>' }));
-    expect(readSlicerMetadata(file, 'bare.3mf')).toEqual({
+    expect(readSlicerMetadata(file, 'bare.3mf')).toMatchObject({
       est_print_secs: null, material_grams: null, source: 'none',
     });
   });
@@ -223,7 +223,7 @@ describe('readSlicerMetadata', () => {
   test('reads a plain .gcode footer', () => {
     const file = writeTemp('part.gcode',
       'G28\nG1 X0\n; total filament used [g] = 21.0\n; estimated printing time (normal mode) = 2h 30m 0s\n');
-    expect(readSlicerMetadata(file, 'part.gcode')).toEqual({
+    expect(readSlicerMetadata(file, 'part.gcode')).toMatchObject({
       est_print_secs: 9000, material_grams: 21.0, source: 'gcode',
     });
   });
@@ -246,15 +246,38 @@ describe('readSlicerMetadata', () => {
 
   test('.bgcode is left to the filename parser rather than guessed at', () => {
     const file = writeTemp('part.bgcode', Buffer.from([0x47, 0x43, 0x44, 0x45, 0x01, 0x02]));
-    expect(readSlicerMetadata(file, 'part.bgcode')).toEqual({
+    expect(readSlicerMetadata(file, 'part.bgcode')).toMatchObject({
       est_print_secs: null, material_grams: null, source: 'none',
     });
   });
 
   test('a missing file reports nothing found instead of throwing', () => {
     expect(readSlicerMetadata(path.join(os.tmpdir(), 'does-not-exist.3mf'), 'x.3mf'))
-      .toEqual({ est_print_secs: null, material_grams: null, source: 'none' });
+      .toMatchObject({ est_print_secs: null, material_grams: null, source: 'none' });
     expect(readSlicerMetadata(path.join(os.tmpdir(), 'does-not-exist.gcode'), 'x.gcode'))
-      .toEqual({ est_print_secs: null, material_grams: null, source: 'none' });
+      .toMatchObject({ est_print_secs: null, material_grams: null, source: 'none' });
+  });
+});
+
+// Fork (docs/material-check.md): the material the file was sliced for.
+describe('filament_type', () => {
+  const plate = (filaments) => `<config><plate><metadata key="index" value="1"/>${filaments}</plate></config>`;
+
+  test('a single filament type is reported, upper-cased', () => {
+    expect(parseSliceInfoConfig(plate('<filament id="1" tray_info_idx="GFL99" type="pla" color="#FFFFFF"/>')).filament_type).toBe('PLA');
+  });
+
+  test('the same type on several filaments still counts as one', () => {
+    expect(parseSliceInfoConfig(plate('<filament id="1" type="PETG"/><filament id="2" type="PETG"/>')).filament_type).toBe('PETG');
+  });
+
+  test('a multi-material plate reports none rather than guessing', () => {
+    expect(parseSliceInfoConfig(plate('<filament id="1" type="PLA"/><filament id="2" type="PETG"/>')).filament_type).toBeNull();
+  });
+
+  test('G-code config comment', () => {
+    expect(parseGcodeComments('; filament_type = PETG\n').filament_type).toBe('PETG');
+    expect(parseGcodeComments('; filament_type = PLA;PLA\n').filament_type).toBe('PLA');
+    expect(parseGcodeComments('; filament_type = PLA;PETG\n').filament_type).toBeNull();
   });
 });

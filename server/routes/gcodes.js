@@ -186,12 +186,19 @@ module.exports = (db, scheduler = null) => {
 
     // allowed_groups: JSON array string e.g. '["MK4S Farm","XL Farm"]', or null = all groups
     const parsedAllowedGroups = allowed_groups && allowed_groups !== '' ? allowed_groups : null;
-    const parsedRequiredMaterial = required_material && required_material !== '' ? required_material.trim() : null;
+    // Fork (docs/material-check.md): with no material chosen by the operator, the material
+    // the file was sliced for becomes the requirement, so a PLA file is never sent to a
+    // printer feeding PETG. An explicit choice still wins.
+    const detectedMaterial = fileMeta.filament_type || null;
+    const parsedRequiredMaterial = required_material && required_material !== '' ? required_material.trim() : detectedMaterial;
+    if (detectedMaterial) {
+      console.log(`[gcodes] "${req.file.originalname}" was sliced for ${detectedMaterial}`);
+    }
     const parsedRequiredColor    = required_color    && required_color    !== '' ? required_color.trim()    : null;
 
     const gcode = db.prepare(`
-      INSERT INTO gcodes (part_id, printer_model, filename, filepath, parts_per_plate, est_print_secs, material_grams, ams_slot, allowed_groups, required_material, required_color, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO gcodes (part_id, printer_model, filename, filepath, parts_per_plate, est_print_secs, material_grams, ams_slot, allowed_groups, required_material, required_color, detected_material, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       part_id,
       printer_model,
@@ -204,6 +211,7 @@ module.exports = (db, scheduler = null) => {
       parsedAllowedGroups,
       parsedRequiredMaterial,
       parsedRequiredColor,
+      detectedMaterial || '',
       Date.now()
     );
 

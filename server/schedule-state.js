@@ -25,6 +25,7 @@
 // scan on a farm with years of completed project history, and a project's own status is
 // part of the hash, so activating one changes the fingerprint and pulls its parts in.
 
+const { printerMaterialColumns } = require('./candidate-query');
 const crypto = require('crypto');
 
 // Bumped when the set of hashed inputs changes, so an old client's fingerprint can never
@@ -35,11 +36,13 @@ function fingerprint(db) {
   const h = crypto.createHash('sha1');
   h.update(FINGERPRINT_VERSION);
 
+  // Fork: the live filament report and AMS setting feed the material match too.
+  const extra = printerMaterialColumns(db).map(c => `, ${c}`).join('');
   for (const p of db.prepare(`
-    SELECT id, status, is_held, model, group_name, loaded_material, loaded_color
+    SELECT id, status, is_held, model, group_name, loaded_material, loaded_color${extra}
     FROM printers WHERE is_active = 1 ORDER BY id
   `).all()) {
-    h.update(`P${p.id}|${p.status}|${p.is_held}|${p.model}|${p.group_name || ''}|${p.loaded_material || ''}|${p.loaded_color || ''};`);
+    h.update(`P${p.id}|${p.status}|${p.is_held}|${p.model}|${p.group_name || ''}|${p.loaded_material || ''}|${p.loaded_color || ''}|${p.has_ams ?? ''}|${p.live_filaments || ''};`);
   }
 
   for (const pr of db.prepare(`
@@ -61,13 +64,13 @@ function fingerprint(db) {
   for (const g of db.prepare(`
     SELECT gcodes.id, gcodes.part_id, gcodes.printer_model, gcodes.parts_per_plate,
            gcodes.est_print_secs, gcodes.allowed_groups, gcodes.required_material,
-           gcodes.required_color
+           gcodes.required_color, gcodes.ams_slot
     FROM gcodes
     JOIN parts    ON parts.id    = gcodes.part_id
     JOIN projects ON projects.id = parts.project_id
     WHERE projects.status = 'active' ORDER BY gcodes.id
   `).all()) {
-    h.update(`G${g.id}|${g.part_id}|${g.printer_model}|${g.parts_per_plate}|${g.est_print_secs ?? ''}|${g.allowed_groups || ''}|${g.required_material || ''}|${g.required_color || ''};`);
+    h.update(`G${g.id}|${g.part_id}|${g.printer_model}|${g.parts_per_plate}|${g.est_print_secs ?? ''}|${g.allowed_groups || ''}|${g.required_material || ''}|${g.required_color || ''}|${g.ams_slot ?? ''};`);
   }
 
   // Only jobs the projection consumes. A finished job's effect on the schedule is already

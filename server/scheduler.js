@@ -2,7 +2,7 @@ const EventEmitter = require('events');
 const fs = require('fs');
 const path = require('path');
 const { getDriver } = require('./drivers');
-const { candidateSql, SCHEDULER_COLUMNS } = require('./candidate-query');
+const { candidateSql, SCHEDULER_COLUMNS, materialBinds, printerMaterialColumns } = require('./candidate-query');
 const notifications = require('./notifications');
 const events = require('./events');
 const partLedger = require('./partLedger');
@@ -41,6 +41,13 @@ class JobScheduler extends EventEmitter {
     // with it and pushing peak concurrency past dispatch_batch_size.
     this.poller.on('printerIdle', ({ printer }) => {
       this.scheduleForPrinter(printer);
+    });
+
+    // Fork (docs/material-check.md): a free printer that was just loaded with a different
+    // spool may now match waiting work, but it makes no new IDLE transition. The sweep
+    // only dispatches to idle, unheld printers.
+    this.poller.on('filamentsChanged', () => {
+      this.sweepIdlePrinters();
     });
 
     this.poller.on('statusChange', ({ printer, newStatus }) => {
@@ -327,11 +334,19 @@ class JobScheduler extends EventEmitter {
     let jobId = null;
     let gcodeFullPath = null;
 
+    // Fork: the live filament report and AMS setting are re-read here, because the printer
+    // object handed in by a poll event was read before that poll updated them.
+    const matCols = printerMaterialColumns(this.db);
+    const matFresh = matCols.length
+      ? this.db.prepare(`SELECT ${matCols.join(', ')} FROM printers WHERE id = ?`).get(printer.id) || {}
+      : {};
+    const matBinds = materialBinds({ ...printer, ...matFresh });
+
     while (true) {
       // Eligibility rules and priority ordering live in server/candidate-query.js so the
       // schedule projection asks the identical question without a second copy to drift.
       candidate = this.db.prepare(candidateSql(SCHEDULER_COLUMNS, skippedPartIds.length))
-        .get(printer.model, printer.group_name, printer.loaded_material, printer.loaded_color, ...skippedPartIds);
+        .get(printer.model, printer.group_name, ...matBinds, printer.loaded_color, ...skippedPartIds);
 
       if (!candidate) {
         console.log(`[scheduler] No candidate found for ${printer.name} (model: ${printer.model}) — no open parts with matching G-code in an active project`);

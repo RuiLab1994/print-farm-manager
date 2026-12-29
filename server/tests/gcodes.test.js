@@ -43,7 +43,7 @@ beforeAll(() => {
       ams_slot INTEGER,
       allowed_groups TEXT,
       required_material TEXT,
-      required_color TEXT,
+      required_color TEXT, detected_material TEXT,
       created_at INTEGER NOT NULL
     );
     CREATE TABLE printers (

@@ -51,7 +51,8 @@ beforeEach(() => {
       loaded_material     TEXT,
       loaded_color        TEXT,
       has_ams             INTEGER,
-      manual_print        INTEGER DEFAULT 0
+      manual_print        INTEGER DEFAULT 0,
+      live_filaments      TEXT
     );
     CREATE TABLE projects (
       id                INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -88,6 +89,7 @@ beforeEach(() => {
       est_print_secs    INTEGER,
       created_at        INTEGER NOT NULL,
       ams_slot          INTEGER,
+      detected_material TEXT,
       material_grams    REAL,
       allowed_groups    TEXT,
       required_material TEXT,
@@ -139,10 +141,10 @@ beforeEach(() => {
   db.prepare(`
     INSERT INTO printers
       (name, ip, api_key, group_name, type, model, status, is_held, is_active, created_at,
-       serial_number, loaded_material, loaded_color, has_ams, manual_print)
+       serial_number, loaded_material, loaded_color, has_ams, manual_print, live_filaments)
     VALUES
       ('Bambu_01', '192.168.1.50', 'ac1B2c', 'Bambu Farm', 'bambu', 'x1c', 'IDLE', 0, 1, ?,
-       '01S00A123456789', 'PLA', 'Galaxy Black', 0, 1)
+       '01S00A123456789', 'PLA', 'Galaxy Black', 0, 1, '{"-1":"PLA"}')
   `).run(now);
 
   db.prepare(`
@@ -158,10 +160,10 @@ beforeEach(() => {
   db.prepare(`
     INSERT INTO gcodes
       (part_id, printer_model, filename, filepath, parts_per_plate, est_print_secs, created_at,
-       ams_slot, material_grams, allowed_groups, required_material, required_color)
+       ams_slot, material_grams, allowed_groups, required_material, required_color, detected_material)
     VALUES
       (1, 'x1c', 'part.gcode', 'part_stub.gcode', 4, 3600, ?,
-       2, 45.5, '["Bambu Farm"]', 'PETG', 'Red')
+       2, 45.5, '["Bambu Farm"]', 'PETG', 'Red', 'PETG')
   `).run(now);
 
   // Two types/colors (not one) so a restore that gets the filament_colors -> filament_types
@@ -202,6 +204,7 @@ describe('Backup export/restore — column round-trip regression', () => {
       loaded_color: 'Galaxy Black',
       has_ams: 0,
       manual_print: 1,
+      live_filaments: '{"-1":"PLA"}',
     });
     expect(res.body.projects[0]).toMatchObject({
       required_material: 'PETG',
@@ -218,6 +221,7 @@ describe('Backup export/restore — column round-trip regression', () => {
       allowed_groups: '["Bambu Farm"]',
       required_material: 'PETG',
       required_color: 'Red',
+      detected_material: 'PETG',
     });
   });
 
@@ -232,7 +236,8 @@ describe('Backup export/restore — column round-trip regression', () => {
       db.prepare("UPDATE printers SET serial_number = '', loaded_material = NULL, loaded_color = NULL").run();
       db.prepare("UPDATE projects SET required_material = NULL, required_color = NULL, allowed_groups = NULL").run();
       db.prepare("UPDATE parts SET print_time_seconds = NULL, material_grams = NULL").run();
-      db.prepare("UPDATE gcodes SET ams_slot = NULL, material_grams = NULL, allowed_groups = NULL, required_material = NULL, required_color = NULL").run();
+      db.prepare("UPDATE gcodes SET ams_slot = NULL, material_grams = NULL, allowed_groups = NULL, required_material = NULL, required_color = NULL, detected_material = NULL").run();
+      db.prepare("UPDATE printers SET live_filaments = NULL").run();
 
       const restoreRes = await request(app)
         .post('/api/backup/restore')
@@ -247,6 +252,7 @@ describe('Backup export/restore — column round-trip regression', () => {
       expect(printer.loaded_color).toBe('Galaxy Black');
       expect(printer.has_ams).toBe(0);
       expect(printer.manual_print).toBe(1);
+      expect(printer.live_filaments).toBe('{"-1":"PLA"}');
 
       const project = db.prepare('SELECT * FROM projects WHERE id = 1').get();
       expect(project.required_material).toBe('PETG');
@@ -263,6 +269,7 @@ describe('Backup export/restore — column round-trip regression', () => {
       expect(gcode.allowed_groups).toBe('["Bambu Farm"]');
       expect(gcode.required_material).toBe('PETG');
       expect(gcode.required_color).toBe('Red');
+      expect(gcode.detected_material).toBe('PETG');
     } finally {
       fs.unlinkSync(backupFile);
     }

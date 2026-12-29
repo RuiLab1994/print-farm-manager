@@ -39,7 +39,7 @@ beforeAll(() => {
       filename TEXT NOT NULL, filepath TEXT NOT NULL,
       parts_per_plate INTEGER NOT NULL,
       est_print_secs INTEGER, material_grams REAL, ams_slot INTEGER,
-      allowed_groups TEXT, required_material TEXT, required_color TEXT,
+      allowed_groups TEXT, required_material TEXT, required_color TEXT, detected_material TEXT,
       created_at INTEGER NOT NULL
     );
     CREATE TABLE printers (
