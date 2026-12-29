@@ -11,13 +11,15 @@ import Schedule from './pages/Schedule';
 import PrintQueue from './pages/PrintQueue';
 import Settings from './pages/Settings';
 import Decommissioned from './pages/Decommissioned';
+import AwaitingBadge, { useAwaitingCount } from './components/AwaitingBadge';
 
 const NAV_ITEMS = [
   { to: '/',               label: 'Dashboard' },
   { to: '/fleet',          label: 'Fleet',         end: true },
   // Sub-page of Fleet: indented under it in the sidebar.
   { to: '/fleet/queue',    label: 'Print Queue',   child: true },
-  { to: '/printers',       label: 'Printers',      end: true },
+  // badge: red count of printers awaiting sign-off (fork feature)
+  { to: '/printers',       label: 'Printers',      end: true, badge: 'awaiting' },
   { to: '/projects',       label: 'Projects' },
   { to: '/jobs',           label: 'Jobs' },
   { to: '/schedule',       label: 'Schedule' },
@@ -37,6 +39,24 @@ const navLinkStyle = ({ isActive }) => ({
   transition: 'background 0.15s',
   whiteSpace: 'nowrap',
 });
+
+// Sidebar / topbar label. Items with `badge: 'awaiting'` get the red count; the count
+// hook lives in its own component because it needs the router context and should run
+// only for that one item.
+function NavLabel({ item }) {
+  if (item.badge !== 'awaiting') return <>{item.label}</>;
+  return <AwaitingLabel label={item.label} />;
+}
+
+function AwaitingLabel({ label }) {
+  const awaiting = useAwaitingCount();
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, justifyContent: 'space-between', width: '100%' }}>
+      <span>{label}</span>
+      <AwaitingBadge count={awaiting} />
+    </span>
+  );
+}
 
 export default function App() {
   // Operator-configurable farm name (Settings → Farm Name)
@@ -87,7 +107,7 @@ export default function App() {
                 ...(item.child && { marginLeft: 12, padding: '6px 12px', fontSize: 13 }),
               })}
             >
-              {item.label}
+              <NavLabel item={item} />
             </NavLink>
           ))}
         </nav>
@@ -110,7 +130,7 @@ export default function App() {
                 fontWeight: isActive ? 700 : 400,
               })}
             >
-              {item.label}
+              <NavLabel item={item} />
             </NavLink>
           ))}
         </nav>

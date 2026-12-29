@@ -742,5 +742,6 @@
  "AMS {}": "AMS {}",
  "{}: empty": "{}: vuoto",
  "in use": "in uso",
- "AMS is only available for Bambu printers": "L'AMS è disponibile solo per le stampanti Bambu"
+ "AMS is only available for Bambu printers": "L'AMS è disponibile solo per le stampanti Bambu",
+ "{} awaiting sign-off": "{} in attesa di conferma"
 }

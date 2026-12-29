@@ -32,6 +32,7 @@ The React single-page application served by Vite. In development, Vite runs on p
 | `client/src/pages/Jobs.jsx` | Job queue table with filters |
 | `client/src/pages/Schedule.jsx` | Forward schedule: printer columns against a time axis |
 | `client/src/scheduleDirty.js` | `scheduleDirty` window event helper, fired when an estimate changes |
+| `client/src/components/AwaitingBadge.jsx` | Red count badge on the Printers sidebar entry: printers awaiting sign-off (same rule as Dashboard/Fleet/Printers), polled every 15 s and on every navigation (fork feature) |
 | `client/src/components/AmsView.jsx` | Bambu AMS contents: compact colour row on Fleet cards, detailed self-refreshing panel on PrinterDetail (fork feature, see ams.md) |
 | `client/src/components/CameraView.jsx` | Live Bambu A1/P1 camera image (polls the snapshot endpoint), used by PrinterDetail and by Fleet cards when "Show cameras" is on (fork feature, see camera.md) |
 | `client/src/components/PollTimer.jsx` | Shared circular refresh-countdown ring used by Fleet and Dashboard |

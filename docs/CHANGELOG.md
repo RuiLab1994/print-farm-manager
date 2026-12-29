@@ -2,6 +2,19 @@
 
 ---
 
+## 2026-12-29: Sign-off count badge on the Printers menu entry (fork)
+
+The operator wants to notice, from any page, that a printer finished and is waiting for Set Ready before it can take the next job. The "Printers" entry in the sidebar (and in the mobile top bar) now shows a red circle with the number of printers awaiting sign-off, hidden when there are none. The rule is the same one the Dashboard "Awaiting Sign-off" counter uses (`is_held = 1` and status FINISHED, IDLE or STOPPED), so the two numbers always agree. The count is polled every 15 s and refreshed on every page change, so it drops as soon as the operator moves on after signing off.
+
+Display only. Checked against the demo database (4 held printers, badge shows 4).
+
+### Changes
+- `client/src/components/AwaitingBadge.jsx` (new): `isAwaitingSignoff`, `useAwaitingCount`, the badge.
+- `client/src/App.jsx`: `badge: 'awaiting'` on the Printers nav item; `NavLabel` renders it in sidebar and top bar.
+- `client/i18n/it.json`: badge tooltip.
+- `CLAUDE.md`: the new copy of the awaiting rule added to the sync pairs table.
+- `docs/web-app.md`.
+
 ## 2026-12-28: Bambu AMS contents on Fleet and printer page (fork)
 
 The operator loads P1S AMS units with spools of several brands and wants to see, without walking to each printer, what is in every slot. Every Bambu card in Fleet now shows a row of colour squares (one per slot, tooltip with material and percent, the tray in use outlined), and the printer page has an AMS card with material, spool name, colour, percentage (Bambu RFID spools only) and the tray in use, refreshed every 10 s.
