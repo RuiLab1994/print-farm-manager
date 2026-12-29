@@ -670,6 +670,14 @@ class JobScheduler extends EventEmitter {
         .run(Date.now(), job.id);
       events.insert(printer.id, 'job_cancelled', `Job ${job.id} — stopped by operator on printer screen`);
       console.log(`[scheduler] ${printer.name} stopped — job ${job.id} cancelled`);
+
+      // Fork: the cancelled plate goes back into the part's open demand, but nothing
+      // else would hand it out until some printer next transitions to IDLE. Printers
+      // that are already free and unheld (a Bambu sitting in FINISHED after Set Ready)
+      // never make that transition, so the work sat waiting. Sweep now so the plate is
+      // reprinted on another free printer. The stopped printer itself is held by the
+      // poller before statusChange fires, so the sweep skips it. No part counts change.
+      this.sweepIdlePrinters();
     }
   }
 

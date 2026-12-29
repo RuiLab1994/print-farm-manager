@@ -2,6 +2,17 @@
 
 ---
 
+## 2026-12-29: A stopped print is reprinted on another free printer right away (fork)
+
+An operator stopped a "Corone da 40" plate on Bambu-N1 because the print was failing. The job was cancelled correctly and the part went back into the queue, but two printers (N3 and N9) were already free in FINISHED after Set Ready, and nothing handed them the work: dispatch only fires when a printer newly becomes IDLE, on project activation, or at startup. The plate sat waiting. The scheduler now sweeps free printers as soon as a stop cancels a farm job. Part counts are unchanged; the stopped printer stays held until the operator confirms it.
+
+### Changes
+- server/scheduler.js: `_handlePrinterStopped` calls `sweepIdlePrinters()` after cancelling the job
+- server/tests/scheduler-stopped.test.js: regression test (sweep happens, counts unchanged, no sweep without a farm job)
+- docs/poller.md: documents the immediate redispatch after a stop
+
+---
+
 ## 2026-12-29: Current print on the printer page, project finish estimate, missing Italian (fork)
 
 Three requests from the operator. The printer page did not say which file was printing: the "Printer live" card now opens with the current print (file, farm job with part and project or free print, progress bar, time left, expected finish, layer). The Dashboard now shows when each active project is expected to finish, taken from the Schedule projection so it follows the same rules as the Schedule page (approximate when print times are unknown; "more than 7 days" or "no matching printer" when no date can be given). And the yellow dispatch explanations on Print Queue and Projects ("Jobs already printing cover the remaining...") and some printer history notes were still in English: they come from the server and are now in the dictionary.
