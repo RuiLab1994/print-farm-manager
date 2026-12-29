@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import CameraView from '../components/CameraView';
 import { AmsPanel } from '../components/AmsView';
+import { PrinterErrorsPanel } from '../components/PrinterErrors';
 
 function formatTimestamp(ms) {
   if (!ms) return '—';
@@ -543,6 +544,9 @@ export default function PrinterDetail() {
           ))}
         </div>
       )}
+
+      {/* Errors the printer reports now (fork feature: docs/printer-errors.md) */}
+      {printer.is_active !== 0 && <PrinterErrorsPanel printerId={printer.id} />}
 
       {/* AMS contents (Bambu only, fork feature: docs/ams.md) */}
       {printer.type === 'bambu' && printer.is_active !== 0 && (

@@ -2,6 +2,27 @@
 
 ---
 
+## 2026-12-29: Printer errors reported and explained (fork)
+
+Bambu-N3 received a job, did not start, and sat idle while the farm showed it as printing: the printer was showing an HMS error on its screen that nobody saw from the farm. Errors reported by Bambu printers are now shown on the Fleet card and on the printer page with the code and an Italian explanation, counted in the sidebar badge, and every new error becomes a server alert and a `printer_error` event in the printer's history.
+
+Codes are decoded the way Bambu Studio does (`print.hms` attr/code, `print.print_error`), and explanations come from the HMS database Bambu Studio ships (merged into `server/bambu-hms/`, Italian with English fallback), with the link to Bambu's guide for each code. Reporting only: status, holds, jobs and part counts are unchanged.
+
+Implemented from Bambu Studio's source and database; tested with mocked reports. Not yet validated on hardware.
+
+### Changes
+- `server/drivers/bambu.js`: `getRawErrors`.
+- `server/printer-errors.js` (new): decoding, messages, guide links, notify-once watcher.
+- `server/bambu-hms/it.json`, `server/bambu-hms/en.json` (new): merged Bambu Studio HMS database.
+- `server/poller.js`: runs the watcher after each poll (notifications and printer events).
+- `server/routes/printers.js`: `errors` on Bambu printers in `GET /api/printers`.
+- `server/routes/printer-errors.js` (new), `server/index.js`: `GET /api/printers/:id/errors`.
+- `client/src/components/PrinterErrors.jsx` (new), `client/src/pages/Fleet.jsx`, `client/src/pages/PrinterDetail.jsx`: error boxes and panel.
+- `client/src/components/AwaitingBadge.jsx`: the badge also counts printers with an error.
+- `client/i18n/it.json`: Italian for the new text.
+- `server/tests/printer-errors.test.js` (new, 9 tests), `server/tests/bambu-driver.test.js` (+2).
+- `docs/printer-errors.md` (new), `docs/api.md`, `docs/web-app.md`, `docs/README.md`.
+
 ## 2026-12-29: AMS on or off per printer, and setting slot material and colour (fork)
 
 The operator wants to decide which printers have an AMS, and to set material and colour of each AMS slot from the farm page (spools of other brands have no chip, so the printer only knows what someone sets).

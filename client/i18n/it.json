@@ -764,5 +764,17 @@
  "color must be #RRGGBB": "il colore deve essere nel formato #RRGGBB",
  "Unknown filament \"{}\"": "Filamento sconosciuto \"{}\"",
  "{} required": "{} obbligatorio",
- "has_ams must be \"auto\", 1 or 0": "Valore AMS non valido"
+ "has_ams must be \"auto\", 1 or 0": "Valore AMS non valido",
+ "FATAL": "GRAVE",
+ "WARNING": "AVVISO",
+ "INFO": "INFO",
+ "Printer errors": "Errori della stampante",
+ "No errors reported by the printer.": "Nessun errore segnalato dalla stampante.",
+ "Bambu guide for this error ↗": "Guida Bambu per questo errore ↗",
+ "Unknown code: look it up on the printer screen or in Bambu Studio.": "Codice sconosciuto: controllalo sullo schermo della stampante o in Bambu Studio.",
+ "+{} more: open the printer": "+{} altri: apri la stampante",
+ "{} printers need attention (sign-off or error)": "{} stampanti richiedono attenzione (conferma o errore)",
+ "{}: printer error {}: {}": "{}: errore della stampante {}: {}",
+ "printer_error": "Errore stampante",
+ "unknown code": "codice sconosciuto"
 }

@@ -468,3 +468,20 @@ describe('setAmsFilament', () => {
       .toThrow(expect.objectContaining({ code: 'NOT_CONNECTED' }));
   });
 });
+
+// ─── getRawErrors (fork) ───────────────────────────────────────────────────────
+
+describe('getRawErrors', () => {
+  test('null before the first report, then hms and print_error from the cache', () => {
+    const printer = nextPrinter();
+    expect(bambu.getRawErrors(printer)).toBeNull();
+    pushStatus(printer, { hms: [{ attr: 50334976, code: 131075 }], print_error: 50348044 });
+    expect(bambu.getRawErrors(printer)).toEqual({ hms: [{ attr: 50334976, code: 131075 }], printError: 50348044 });
+  });
+
+  test('defaults to no errors when the fields are absent', () => {
+    const printer = nextPrinter();
+    pushStatus(printer, { gcode_state: 'IDLE' });
+    expect(bambu.getRawErrors(printer)).toEqual({ hms: [], printError: 0 });
+  });
+});

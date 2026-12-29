@@ -1,5 +1,6 @@
 const EventEmitter = require('events');
 const { getDriver } = require('./drivers');
+const printerErrors = require('./printer-errors');
 
 const POLL_INTERVAL_MS = 15000;
 
@@ -102,6 +103,19 @@ class PrinterPoller extends EventEmitter {
       if (newStatus === 'IDLE' && previousStatus !== 'IDLE') {
         this.emit('printerIdle', { printer: { ...printer, status: newStatus } });
       }
+    }
+
+    // Fork (docs/printer-errors.md): notify new printer errors (Bambu HMS / print_error).
+    // Display and notification only: status, holds and jobs are untouched here.
+    if (typeof driver.getRawErrors === 'function') {
+      if (!this._errorWatcher) {
+        const notifications = require('./notifications');
+        this._errorWatcher = printerErrors.createWatcher({
+          notify: notifications.add,
+          logEvent: (id, type, note) => require('./events').insert(id, type, note),
+        });
+      }
+      this._errorWatcher(printer, printerErrors.errorsFor(printer, driver));
     }
 
     // Always persist latest job progress while printing (status may not have changed)

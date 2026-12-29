@@ -482,6 +482,20 @@ async function cancelJob(printer) {
   console.log(`[bambu] Job cancelled on ${printer.name}`);
 }
 
+// ─── Printer errors (fork) ────────────────────────────────────────────────────
+
+// Raw error state from the cached MQTT report: the HMS list ([{ attr, code }]) and
+// print_error (0 = none), as parsed by Bambu Studio (DevHMS.cpp, DeviceManager.cpp).
+// Decoding into messages is done by server/printer-errors.js. Null until the printer reports.
+function getRawErrors(printer) {
+  const conn = connections.get(printer.id);
+  if (!conn?.latestPrint) return null;
+  return {
+    hms: Array.isArray(conn.latestPrint.hms) ? conn.latestPrint.hms : [],
+    printError: conn.latestPrint.print_error ?? 0,
+  };
+}
+
 // ─── AMS slot settings (fork) ─────────────────────────────────────────────────
 
 // Sets material and colour of one AMS tray on the printer, as Bambu Studio does, with
@@ -522,4 +536,4 @@ async function checkIfPrinting(printer) {
   return status === 'PRINTING' || status === 'PAUSED';
 }
 
-module.exports = { getStatus, uploadAndPrint, cancelJob, checkIfPrinting, getAmsSlots, getAmsDetails, setAmsFilament, deleteFile, dropConnection };
+module.exports = { getStatus, uploadAndPrint, cancelJob, checkIfPrinting, getAmsSlots, getAmsDetails, setAmsFilament, getRawErrors, deleteFile, dropConnection };

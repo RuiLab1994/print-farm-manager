@@ -6,6 +6,7 @@ import { useConfirm } from '../useConfirm';
 import { useToast } from '../useToast';
 import CameraView from '../components/CameraView';
 import AmsView from '../components/AmsView';
+import PrinterErrors from '../components/PrinterErrors';
 
 const STATUS_COLORS = {
   PRINTING:   { bg: '#1e3a5f', text: '#60a5fa', label: 'Printing' },
@@ -161,6 +162,9 @@ function PrinterCard({ printer, selected, onToggleSelect, onSetReady, onBadPrint
           </span>
         )}
       </div>
+
+      {/* Printer-reported errors with explanation (fork feature, docs/printer-errors.md) */}
+      {printer.errors && printer.errors.length > 0 && <PrinterErrors errors={printer.errors} compact />}
 
       {/* AMS contents (Bambu; fork feature, docs/ams.md) */}
       {printer.type === 'bambu' && printer.ams && <AmsView ams={printer.ams} compact />}

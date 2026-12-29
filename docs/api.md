@@ -55,6 +55,8 @@ Returns all active printers (`is_active = 1`) ordered by name.
 
 `ams` (fork feature, see [ams.md](ams.md)) is present only on Bambu printers: the live contents of every AMS unit and the external spool, read from the printer's MQTT reports, or `null` until the printer has reported. Same shape as `GET /api/printers/:id/ams`.
 
+`errors` (fork feature, see [printer-errors.md](printer-errors.md)) is present only on Bambu printers: the errors the printer reports now, decoded, most severe first. Same shape as `GET /api/printers/:id/errors`.
+
 `uploading_job_name` is the filename of the printer's active `uploading` job (`null` when none). The Fleet UI uses it with `has_uploading_job` to display an "Uploading" status overlay while a file transfers — the hardware still reports IDLE during transfer, so this is presentation-only and never written back to `status`.
 
 ### `GET /api/printers/ams?model=<model_id>`
@@ -294,6 +296,33 @@ Success: `202`
 | 404 | Printer not found |
 | 409 | The printer is marked without AMS, or the slot is the tray in use while the printer is PRINTING or PAUSED |
 | 503 | No live MQTT connection to the printer |
+
+### `GET /api/printers/:id/errors`
+
+Errors the printer reports now, with explanations (fork feature, see [printer-errors.md](printer-errors.md)). Read from the driver's cached state; nothing is sent to the printer.
+
+```json
+{
+  "supported": true,
+  "errors": [
+    {
+      "kind": "hms",
+      "key": "03000D0000020003",
+      "code": "HMS_0300_0D00_0002_0003",
+      "level": "serious",
+      "message": "Il piatto potrebbe non essere posizionato correttamente. ...",
+      "message_en": "The build plate may not be properly placed. ...",
+      "url": "https://e.bambulab.com/index.php?e=03000D0000020003&d=01P00A0000000&s=device_hms&lang=it"
+    }
+  ]
+}
+```
+
+`kind` is `hms` or `print_error`. `level` is `fatal`, `serious`, `common`, `info` or `unknown`. `message` is in the UI language (Italian unless `UI_LANG=en`), falling back to English; both are `null` for a code missing from the database. `url` is `null` for print errors. `supported` is `false` (and `errors` empty) for drivers that cannot read errors (everything except Bambu today).
+
+| Status | When |
+|---|---|
+| 404 | Printer not found |
 
 ### `GET /api/printers/:id/camera/snapshot`
 

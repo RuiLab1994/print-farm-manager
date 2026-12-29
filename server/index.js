@@ -43,6 +43,8 @@ app.use('/api/printers/:id/jobs', printerJobsRouter);
 app.use('/api/printers/:id/camera', require('./routes/camera')(db));
 // Live AMS contents of a Bambu printer (fork feature, see docs/ams.md)
 app.use('/api/printers/:id/ams',    require('./routes/ams')(db));
+// Decoded printer errors, Bambu HMS (fork feature, see docs/printer-errors.md)
+app.use('/api/printers/:id/errors', require('./routes/printer-errors')(db));
 app.use('/api/jobs',            jobsRouter);
 app.use('/api/backup',          backupRouter);
 app.use('/api/dashboard',       dashboardRouter);
