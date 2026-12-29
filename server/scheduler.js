@@ -301,7 +301,7 @@ class JobScheduler extends EventEmitter {
       // Only a schema without the column (minimal test schemas) gets here.
     }
     if (manualPrint === 1) {
-      console.log(`[scheduler] ${printer.name} has a free print on the plate — skipping dispatch`);
+      console.log(`[scheduler] ${printer.name} has a free print on the plate, skipping dispatch`);
       return null;
     }
 
