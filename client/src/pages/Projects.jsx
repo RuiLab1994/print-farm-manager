@@ -1469,7 +1469,7 @@ export default function Projects() {
             Queue; reordering projects here only changes how this list is shown and where
             new parts start before the operator places them. */}
         <div style={{ background: '#13305e', border: '1px solid #1e40af', color: '#bfdbfe', borderRadius: 6, padding: '8px 12px', fontSize: 13, marginBottom: 16 }}>
-          The print priority is set only in the <Link to="/fleet/queue" style={{ color: '#fff', fontWeight: 700 }}>Print Queue</Link>, by dragging the parts. The order of projects here does not change what prints first.
+          The print priority is set only in the <Link to="/fleet/queue" style={{ color: '#bfdbfe', fontWeight: 700, textDecoration: 'underline' }}>Print Queue</Link>, by dragging the parts. The order of projects here does not change what prints first.
         </div>
 
         {(draftCount > 0 || pausedCount > 0 || completedCount > 0) && (
@@ -1614,7 +1614,7 @@ export default function Projects() {
                 </div>
 
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexShrink: 0, cursor: 'pointer' }} onClick={() => setSelectedId(p.id)}>
-                  <span style={{ background: s.bg, color: s.text, border: `1px solid ${s.text}40`, borderRadius: 4, padding: '2px 8px', fontSize: 11, fontWeight: 700 }}>
+                  <span style={{ background: s.bg, color: s.text, border: `1px solid color-mix(in srgb, ${s.text} 25%, transparent)`, borderRadius: 4, padding: '2px 8px', fontSize: 11, fontWeight: 700 }}>
                     {s.label}
                   </span>
                   <span style={{ color: '#475569', fontSize: 13 }}>→</span>

@@ -158,7 +158,7 @@ function SignoffAction({ p, onConfirm }) {
 function ActionBox({ name, text, children }) {
   return (
     <div style={{ background: '#1a0f06', border: '1px solid #6b3410', borderRadius: 10, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 14 }}>
-      <b style={{ color: '#fff' }}>{name}</b>
+      <b style={{ color: C.text }}>{name}</b>
       <span style={{ color: '#f5c9a0' }}>{text}</span>
       {children}
     </div>

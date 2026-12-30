@@ -1328,7 +1328,8 @@ function Chip({ color, label }) {
   return (
     <span style={{
       background: '#0f172a',
-      border: `1px solid ${color}40`,
+      // color-mix instead of a hex alpha suffix: colours can be theme variables (fork, theme)
+      border: `1px solid color-mix(in srgb, ${color} 25%, transparent)`,
       borderRadius: 20,
       padding: '3px 12px',
       fontSize: 13,

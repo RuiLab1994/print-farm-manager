@@ -2,6 +2,24 @@
 
 ---
 
+## 2026-12-30: Light or dark theme, sidebar icons, collapsible sidebar (fork)
+
+The operators asked to choose between a dark and a light theme, for icons in the left menu, and to be able to shrink the menu to icons only. Every page is styled with hard-coded dark colours, so instead of rewriting each page the build turns those colours into CSS variables whose fallback is the original colour, and a generated light stylesheet overrides them with lightness-flipped values. Theme and sidebar state are kept per browser. No server change.
+
+### Changes
+- client/theme/vite-plugin-theme.mjs (new): build-time colour variables and the generated light stylesheet
+- client/vite.config.js: registers the plugin after i18n
+- client/src/main.jsx: applies the saved theme before the first render
+- client/index.html, client/src/index.css: body and global colours as variables
+- client/src/App.jsx: icons, collapse button, theme button (sidebar and mobile top bar)
+- client/src/components/NavIcons.jsx (new): line icons
+- client/src/pages/Settings.jsx, Projects.jsx: `color-mix()` instead of a hex alpha suffix; Projects note link colour follows the theme
+- client/src/pages/Dashboard.jsx: action names use the palette text colour instead of `#fff`
+- client/i18n/it.json: Italian for the new texts
+- docs/web-app.md: "Sidebar, icons and theme"
+
+---
+
 ## 2026-12-30: Print priority set only by dragging parts in the Print Queue (fork)
 
 The operators asked to decide what prints first by dragging parts in the Print Queue, and that the queue alone sets priority. Until now the order was project priority, then part order inside each project, so a part could not be moved ahead of another project's parts. Each part now has a queue position (`parts.queue_rank`) set by dragging or with the arrows; the scheduler, the schedule projection and the queue list order by it first, across projects. New parts come after the placed ones until moved. The material, model and group rules are unchanged: a part first in line still goes only to a matching printer. No part counts are touched.

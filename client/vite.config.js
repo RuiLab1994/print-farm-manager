@@ -1,10 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import i18n from './i18n/vite-plugin-i18n.mjs';
+import theme from './theme/vite-plugin-theme.mjs';
 
 export default defineConfig({
   // i18n runs first: it translates the UI to Italian at build time (UI_LANG=en keeps English).
-  plugins: [i18n(), react()],
+  // theme rewrites the dark hex colours into variables with the same fallback, so the
+  // light theme can override them (fork, docs/web-app.md Theme).
+  plugins: [i18n(), theme(), react()],
   server: {
     port: 5173,
     // Vite's default (host unset) binds 127.0.0.1 only, which is unreachable through

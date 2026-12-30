@@ -69,6 +69,14 @@ Navigation uses `react-router-dom` `<NavLink>` — active links are highlighted 
 
 A `NAV_ITEMS` entry with `child: true` is a sub-page, indented under the entry above it in the sidebar (Print Queue under Fleet). Its parent sets `end: true` so only the page actually open is highlighted. The mobile top bar shows sub-pages as ordinary pills.
 
+## Sidebar, icons and theme (fork)
+
+Asked for by the operators on 2026-12-30.
+
+- **Icons:** every sidebar and mobile top-bar entry has a line icon (`client/src/components/NavIcons.jsx`, 24 px grid, `currentColor`).
+- **Collapsed sidebar:** the arrow at the top of the sidebar shrinks it to icons only (60 px); labels become tooltips and the Printers count sits on the icon's corner. Kept per browser in `localStorage` (`pfm.sidebar`). On phones the top bar is used as before.
+- **Light or dark theme:** the sun/moon button at the bottom of the sidebar (and at the end of the mobile top bar) switches theme, kept per browser in `localStorage` (`pfm.theme`) and applied in `main.jsx` before the first render. Pages keep their hard-coded dark colours in the source: `client/theme/vite-plugin-theme.mjs` rewrites, at build time, every lowercase `#rrggbb` in JS strings and template literals under `src/` into `var(--t-rrggbb, #rrggbb)`, so the dark theme is exactly the original. For the light theme it writes a stylesheet into `index.html` that defines each variable under `[data-theme="light"]`, with the colour's lightness flipped (dark backgrounds become light, light text becomes dark), saturation capped for pale surfaces, and saturated mid-tone accents (solid buttons) unchanged. `index.css` uses the same variables directly. Form values (`value=`, `defaultValue=`), uppercase hex (spool colours and other data) and 3 or 8 digit hex are not touched; a colour used with a hex alpha suffix is written with `color-mix()` instead. Plain `#fff` text stays white, so text that must follow the theme uses a palette colour.
+
 ## Dashboard Page
 
 `client/src/pages/Dashboard.jsx`
