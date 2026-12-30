@@ -75,7 +75,7 @@ function spoolOf(p) {
       const types = [...new Set(trays.filter(t => t.loaded && t.type).map(t => t.type))];
       if (types.length) return { where: 'AMS', type: types.join(', '), color: null };
     }
-    if (ext && ext.loaded) return { where: 'External spool', type: ext.type, color: ext.color };
+    if (ext && ext.loaded) return { where: 'ext', type: ext.type, color: ext.color };
     if (p.has_ams === 0) return { missing: true };
     return null;
   }
@@ -200,7 +200,9 @@ function PrinterTile({ p, onOpen }) {
       ) : (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 9, fontSize: 12, color: '#cbd3e8', background: '#1a2342', borderRadius: 6, padding: '2px 7px', maxWidth: '100%' }}>
           {spool.color && <span style={{ width: 10, height: 10, borderRadius: 3, background: spool.color, border: '1px solid #3a4670', flexShrink: 0 }} />}
-          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{spool.where ? `${spool.where} · ` : ''}{spool.type}</span>
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {spool.where === 'ext' ? <>External spool</> : spool.where}{spool.where ? ' · ' : ''}{spool.type}
+          </span>
         </span>
       ))}
     </button>
