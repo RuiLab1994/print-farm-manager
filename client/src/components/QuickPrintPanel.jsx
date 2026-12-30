@@ -20,8 +20,9 @@ const STATUS = {
   _:         { label: '',                           color: '#94a3b8' },
 };
 
+// Colours follow the Dashboard redesign (pages/Dashboard.jsx), where this card lives.
 const inputSx = {
-  background: '#0d1117', border: '1px solid #2d3748', borderRadius: 6,
+  background: '#0e1530', border: '1px solid #2a365f', borderRadius: 8,
   color: '#e2e8f0', padding: '7px 10px', fontSize: 13,
 };
 const btn = (bg, disabled = false) => ({
@@ -110,21 +111,17 @@ export default function QuickPrintPanel() {
   }
 
   return (
-    <div style={{ background: '#111827', borderRadius: 10, padding: '16px 20px', userSelect: 'text' }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 6 }}>
-        <div style={{ fontSize: 11, color: '#374151', textTransform: 'uppercase', letterSpacing: '0.15em', fontWeight: 700 }}>
-          Single prints
-        </div>
-        <div style={{ fontSize: 12, color: '#64748b' }}>
-          Not counted in any project. They go before production, on the first free printer of that model with the right material.
-        </div>
+    <div style={{ background: '#121a33', border: '1px solid #1f2a4a', borderRadius: 14, padding: 18, userSelect: 'text' }}>
+      <div style={{ fontSize: 16, fontWeight: 700, color: '#e6eaf2' }}>Single prints</div>
+      <div style={{ fontSize: 12.5, color: '#7f8bad', marginTop: 3 }}>
+        Not counted in any project. They go before production, on the first free printer of that model with the right material.
       </div>
 
       <div className="qp-form" style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 10 }}>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: '#94a3b8' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: '#94a3b8', flex: '1 1 100%' }}>
           File
           <input ref={fileRef} type="file" accept=".3mf,.gcode" onChange={e => setFile(e.target.files[0] || null)}
-            style={{ ...inputSx, width: 240 }} />
+            style={{ ...inputSx, border: '2px dashed #2f3d6b', padding: '12px 10px', width: '100%' }} />
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: '#94a3b8' }}>
           Printer model
@@ -155,7 +152,7 @@ export default function QuickPrintPanel() {
           {list.open.map(qp => {
             const st = STATUS[qp.status] || STATUS._;
             return (
-              <div key={qp.id} style={{ background: '#1e2433', borderRadius: 8, padding: '9px 12px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <div key={qp.id} style={{ background: '#0e1530', borderRadius: 10, padding: '9px 12px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <span style={{ fontFamily: 'monospace', fontSize: 13, color: '#e2e8f0', flex: '1 1 200px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {qp.filename}
                 </span>

@@ -81,7 +81,7 @@ If you touch one side of a pair, grep for and update the other in the same commi
 | Any new table or column | server/routes/backup.js export AND restore (column lists derive from the live schema; keep it that way), plus server/tests/backup-restore.test.js seeding and asserting it |
 | Driver registry (drivers/index.js) | routes/models.js VALID_CONNECTORS, routes/printers.js NO_API_KEY_TYPES, and every brand touchpoint in client/src/pages/Settings.jsx (find them with `grep -rn "octoprint" client/src`) |
 | A route's request/response shape | docs/api.md entry and the route's test file |
-| "Awaiting sign-off" derived-status logic (`is_held === 1 && status FINISHED/IDLE`) | It is duplicated across Dashboard.jsx, Fleet.jsx, Printers.jsx, and (fork) components/AwaitingBadge.jsx `isAwaitingSignoff`; keep all copies identical |
+| "Awaiting sign-off" derived-status logic (`is_held === 1 && status FINISHED/IDLE`) | It is duplicated across Fleet.jsx, Printers.jsx, and (fork) components/AwaitingBadge.jsx `isAwaitingSignoff`, which Dashboard.jsx now imports (fork redesign); keep all copies identical |
 | README.md install steps | docs/installation.md (and vice versa) |
 
 ## Named mistakes and the rule that prevents each

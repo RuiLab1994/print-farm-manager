@@ -73,32 +73,26 @@ A `NAV_ITEMS` entry with `child: true` is a sub-page, indented under the entry a
 
 `client/src/pages/Dashboard.jsx`
 
-TV-optimized command center intended to be shown full-screen on a large monitor or TV in the print farm. Polls `GET /api/dashboard` every 15 seconds (matching the Fleet page). A live clock ticks every second client-side.
+Redesigned in the fork on 2026-12-30 (approved by the operators from a mockup): larger, higher-contrast text, and the things that need a person at the top. Polls `GET /api/dashboard` (stats, active projects) and `GET /api/printers` (live printer rows with AMS, decoded errors and the sign-off pre-fill) every 15 seconds; poll errors are swallowed. A live clock ticks client-side.
 
-**⛶ TV Mode button:** calls `element.requestFullscreen()` on the dashboard container — the sidebar disappears and the dashboard fills the screen. Use the browser's Escape key or fullscreen API to exit.
+**⛶ TV Mode button:** calls `element.requestFullscreen()` on the dashboard container. Escape exits.
 
 **Sections:**
 
 | Section | Description |
 |---|---|
-| Header | Branding, fleet utilization % (printing / total), live HH:MM:SS clock and date |
-| Hero stat cards | Printing, Idle, Awaiting sign-off, Parts Today (rolling 24h) — large tabular numerals |
-| Fleet grid | All active printers as color-coded 54×44px cells, grouped by model row with per-row status summary badges and a color legend |
-| Active Projects | All active projects, ordered by dispatch priority (same order as the Projects page), with **all parts** listed: per-part 3-segment progress bars (green = completed, blue = printing, dark = remaining), completion counts with `+N printing` annotation, and DONE badges on closed parts. No truncation. |
-| Needs Attention | Every printer requiring a human, sorted by priority: AWAITING → ERROR → STOPPED → PAUSED → OFFLINE, then longest-waiting first. Each row shows a reason badge, printer name, and wait time derived from `last_event_at`. Empty state renders a green "✓ All clear" badge. |
+| Header | "Dashboard", printer and project counts, fleet utilization (printing / active printers), clock and date, poll ring, TV Mode |
+| KPI tiles | Printing (with the next finish), To confirm (printer names), Errors (printers with a non-informational printer error), Parts today |
+| Actions waiting for you | Only when there is something to do. One box per item: a sign-off with the "Good" count and **Mark Ready** (same pre-fill and `job_id` as the Fleet card, `server/confirmCount.js`; a stopped print pre-fills 0); "Other options" opens Fleet for Bad Print and the other flows; a finished free or single print to clear (**Plate clear**); a printer error (opens the printer page); a Bambu without AMS whose external spool is not set (opens the printer page to set it) |
+| Printers | One card per active printer, sorted by model then name: status pill and coloured edge, file being printed, progress, finish time, error text, and the spool it feeds from (AMS tray or external spool, material and colour; amber when the external spool is not set). Click opens the printer page |
+| Active Projects | Projects in dispatch order with every part: completed (green), in progress (blue), target tick when over, counts, and the estimated finish from the Schedule projection |
+| Single prints | `QuickPrintPanel`, see [quick-prints.md](quick-prints.md) |
 
-The bottom row is a 2-column grid (`2fr 1fr`): Active Projects takes two-thirds, Needs Attention takes one-third on the right. Recent Activity is no longer rendered on the dashboard — finished/failed jobs are listed in detail on the Jobs page.
+Bad Print is deliberately not on the Dashboard: it also decommissions the printer (`POST /api/printers/:id/mark-job-failure`), so it stays on Fleet behind its confirmation. A plate to throw away is confirmed with Good: 0.
 
-**Fleet cell colors:**
+Layout: KPI row of 4 (2 below 1100 px), printers and the right column side by side (stacked below 1100 px), printer cards 2 per row and no KPI icons at 600 px, 1 per row below 420 px. The palette is a darker blue tint kept in a `C` constant at the top of the file; the other pages keep the shared palette.
 
-| Color | Status |
-|---|---|
-| Blue | PRINTING |
-| Green | FINISHED / awaiting operator sign-off |
-| Dark gray | IDLE |
-| Orange | STOPPED |
-| Red | ERROR |
-| Near-black | OFFLINE |
+The awaiting sign-off rule is imported from `components/AwaitingBadge.jsx` (`isAwaitingSignoff`) instead of being copied.
 
 ---
 

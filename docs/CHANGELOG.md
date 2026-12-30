@@ -2,6 +2,18 @@
 
 ---
 
+## 2026-12-30: Dashboard redesign (fork)
+
+The operators found the Dashboard hard to read (small, dim uppercase labels on a dark background) and approved a new look from a mockup. The page now opens with KPI tiles and an "actions waiting for you" strip where finished prints are confirmed directly (same count pre-fill and job id as Fleet), free and single prints are cleared, and printers with an error or an unset external spool are flagged. Printers are shown as cards with the file, progress, finish time and the spool they feed from; projects keep their per-part bars and estimated finish. Bad Print stays on Fleet because it also decommissions the printer. No server change.
+
+### Changes
+- client/src/pages/Dashboard.jsx: rewritten layout; uses `/api/printers` for live printer rows; imports `isAwaitingSignoff`, `hasPrinterError`, `hasFreePrintToClear` from AwaitingBadge.jsx
+- client/src/components/QuickPrintPanel.jsx: restyled to match
+- client/i18n/it.json: Italian for the new texts
+- docs/web-app.md: Dashboard section rewritten; CLAUDE.md: sync-pair row updated
+
+---
+
 ## 2026-12-30: Single prints from the Dashboard, and setting the external spool from the farm (fork)
 
 The operator's partner needs one-off prints that are not production. The free print on the printer page needs a free printer picked by hand, so the Dashboard now has a "Single prints" card: upload a file with its model (material read from the file), and it goes before production work to the first free printer of that model with the material loaded. It is never counted (no job row) and ends like a free print, with "Plate clear". The operator also asked to change the spool from the farm after swapping it: the external spool can now be set from the printer page like an AMS tray, also on printers without AMS, which is what the material check reads. Both implemented from protocol docs and Bambu Studio source; not yet validated on hardware.
