@@ -955,5 +955,8 @@
  "Expand menu": "Espandi menu",
  "Collapse menu": "Riduci menu",
  "Dark theme": "Tema scuro",
- "Light theme": "Tema chiaro"
+ "Light theme": "Tema chiaro",
+ "Dark": "Scuro",
+ "Light mode": "Chiaro",
+ "Dark mode": "Scuro"
 }

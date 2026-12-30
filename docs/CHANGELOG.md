@@ -2,6 +2,20 @@
 
 ---
 
+## 2026-12-30: Neumorphic light theme (fork)
+
+The operators did not like the first light theme (a plain colour flip) and approved a neumorphic mockup: pearl-grey surfaces, raised cards, pressed wells, solid status colours. The light theme now maps neutral dark surfaces to one pearl grey and adds the shadows in CSS by matching the colour variable in each element's inline background, so every page gets the same treatment without per-page rewrites. The Dashboard and sidebar get the details of the mockup (solid pills, amber-edged actions strip, pressed KPI icons, two-way theme switch). The dark theme is unchanged. No server change.
+
+### Changes
+- client/theme/vite-plugin-theme.mjs: neutral and blue-grey dark surfaces become pearl grey, dark neutral borders soft grey
+- client/src/index.css: raised / small raised / pressed surface rules, sidebar and top bar, `neu-pill`, `neu-action`, `neu-btn`, `neu-in`
+- client/src/pages/Dashboard.jsx: classes for pills, actions strip, KPI icons and inputs
+- client/src/App.jsx: two-way Light/Dark switch in the expanded sidebar
+- client/i18n/it.json: "Chiaro" / "Scuro"
+- docs/web-app.md: theme section
+
+---
+
 ## 2026-12-30: Light or dark theme, sidebar icons, collapsible sidebar (fork)
 
 The operators asked to choose between a dark and a light theme, for icons in the left menu, and to be able to shrink the menu to icons only. Every page is styled with hard-coded dark colours, so instead of rewriting each page the build turns those colours into CSS variables whose fallback is the original colour, and a generated light stylesheet overrides them with lightness-flipped values. Theme and sidebar state are kept per browser. No server change.

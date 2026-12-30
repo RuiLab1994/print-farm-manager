@@ -161,11 +161,25 @@ export default function App() {
             </NavLink>
           ))}
           <div style={{ marginTop: 'auto', paddingTop: 8, borderTop: '1px solid #1e2433' }}>
-            <button type="button" className="side-btn" onClick={toggleTheme}
-              title={theme === 'light' ? 'Dark theme' : 'Light theme'} aria-label={theme === 'light' ? 'Dark theme' : 'Light theme'}>
-              <NavIcon name={theme === 'light' ? 'moon' : 'sun'} />
-              {!collapsed && <span>{theme === 'light' ? 'Dark theme' : 'Light theme'}</span>}
-            </button>
+            {collapsed ? (
+              <button type="button" className="side-btn" onClick={toggleTheme}
+                title={theme === 'light' ? 'Dark theme' : 'Light theme'} aria-label={theme === 'light' ? 'Dark theme' : 'Light theme'}>
+                <NavIcon name={theme === 'light' ? 'moon' : 'sun'} />
+              </button>
+            ) : (
+              // Two-way switch, as in the approved mockup.
+              <div className="theme-switch" style={{ display: 'flex', gap: 4, padding: 4, background: '#0f172a', borderRadius: 10 }}>
+                {[['light', 'sun', 'Light mode'], ['dark', 'moon', 'Dark mode']].map(([value, icon, label]) => (
+                  <button key={value} type="button" onClick={() => setTheme(value)} aria-pressed={theme === value}
+                    className={theme === value ? 'neu-btn' : undefined}
+                    style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                      border: 'none', borderRadius: 8, padding: '7px 6px', fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                      background: theme === value ? '#1e2433' : 'transparent', color: theme === value ? '#e2e8f0' : '#64748b' }}>
+                    <NavIcon name={icon} size={15} />{label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </nav>
 

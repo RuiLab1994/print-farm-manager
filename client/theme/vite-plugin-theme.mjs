@@ -21,6 +21,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(here, '..', 'src');
 const HEX = /#([0-9a-f]{6})(?![0-9a-fA-F])/g;
 const VALUE_ATTRS = new Set(['value', 'defaultValue']);
+export const PEARL = '#e4e8ee';
 
 function hexToHsl(hex) {
   const n = parseInt(hex, 16);
@@ -61,6 +62,13 @@ export function lightOf(hex) {
   const [h, s, l] = hexToHsl(hex);
   // Saturated mid-tone accents keep their colour (button fills, status colours).
   if (s > 0.45 && l >= 0.33 && l <= 0.5) return '#' + hex;
+  // Neumorphic light theme (2026-12-30, approved mockup): every neutral or blue-grey
+  // dark surface becomes the same pearl grey, so cards stand out by their shadows
+  // (index.css) rather than by colour; dark neutral borders become a soft grey line.
+  // Tinted status surfaces (green, red, amber...) keep a pale tint below.
+  const blueGrey = h >= 0.52 && h <= 0.72;
+  if (l < 0.2 && (s < 0.3 || blueGrey)) return PEARL;
+  if (l >= 0.12 && l < 0.3 && (s < 0.3 || (blueGrey && s < 0.5))) return '#d3d9e2';
   // Page and card backgrounds: very light, barely tinted.
   if (l < 0.12) return hslToHex(h, Math.min(s, 0.25), 0.965 - l * 0.4);
   let nl = 1 - l;

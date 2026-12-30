@@ -63,3 +63,66 @@ tbody tr:hover {
   from { opacity: 0; transform: scale(0.96) translateY(6px); }
   to   { opacity: 1; transform: scale(1)    translateY(0);   }
 }
+
+/* ── Neumorphic light theme (fork, docs/web-app.md "Theme") ─────────────────────
+   Surfaces are all pearl grey in the light theme (theme/vite-plugin-theme.mjs);
+   these rules give them depth. Pages are styled inline, so surfaces are found by the
+   colour variable in their inline background: the same dark colour always means the
+   same kind of surface (cards, wells, chips). Only active with data-theme="light". */
+[data-theme="light"] {
+  --neu-up: 7px 7px 16px #c3c9d4, -7px -7px 16px #ffffff;
+  --neu-up-sm: 4px 4px 9px #c3c9d4, -4px -4px 9px #ffffff;
+  --neu-in: inset 5px 5px 10px #c3c9d4, inset -5px -5px 10px #ffffff;
+  --neu-in-sm: inset 3px 3px 6px #c3c9d4, inset -3px -3px 6px #ffffff;
+}
+[data-theme="light"] body { background: #e4e8ee; }
+
+/* Cards and panels: raised. */
+[data-theme="light"] [style*="background: var(--t-131720"],
+[data-theme="light"] [style*="background: var(--t-111827"],
+[data-theme="light"] [style*="background: var(--t-121a33"],
+[data-theme="light"] [style*="background: var(--t-1a1f2e"],
+[data-theme="light"] [style*="background-color: var(--t-131720"] {
+  box-shadow: var(--neu-up) !important;
+  border-color: transparent !important;
+}
+/* Cards inside cards (printer tiles, queue rows): raised, smaller. */
+[data-theme="light"] [style*="background: var(--t-0e1530"],
+[data-theme="light"] [style*="background: var(--t-18223a"],
+[data-theme="light"] [style*="background: var(--t-1e2433"],
+[data-theme="light"] [style*="background: var(--t-26304f"] {
+  box-shadow: var(--neu-up-sm) !important;
+  border-color: transparent !important;
+}
+/* Wells: progress tracks, inputs, code and number boxes: pressed. */
+[data-theme="light"] [style*="background: var(--t-0f172a"],
+[data-theme="light"] [style*="background: var(--t-0a0f1a"],
+[data-theme="light"] [style*="background: var(--t-0d1117"],
+[data-theme="light"] [style*="background: var(--t-1d2747"],
+[data-theme="light"] [style*="background: var(--t-1a2342"],
+[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+[data-theme="light"] select,
+[data-theme="light"] textarea,
+[data-theme="light"] .neu-in {
+  box-shadow: var(--neu-in-sm) !important;
+  border-color: transparent !important;
+  background-color: #e4e8ee !important;
+}
+[data-theme="light"] .neu-in-lg { box-shadow: var(--neu-in) !important; }
+
+/* Sidebar and mobile top bar sit flat on the page; the active entry is pressed in. */
+[data-theme="light"] #sidebar,
+[data-theme="light"] #topbar { box-shadow: none !important; border-color: transparent !important; background: #e4e8ee !important; }
+[data-theme="light"] #sidebar a.active,
+[data-theme="light"] #topbar a.active {
+  background: #e4e8ee !important; color: #2563eb !important; box-shadow: var(--neu-in) !important;
+}
+[data-theme="light"] #sidebar .side-btn:hover { background: transparent; box-shadow: var(--neu-up-sm); }
+[data-theme="light"] .theme-switch { box-shadow: var(--neu-in); border-radius: 12px; }
+
+/* Status pills (Dashboard): solid colour, white text, so state reads from afar. */
+[data-theme="light"] .neu-pill { background: var(--pill) !important; color: #fff !important; }
+/* Actions strip (Dashboard): raised with an amber edge. */
+[data-theme="light"] .neu-action { background: #e4e8ee !important; border: none !important; box-shadow: var(--neu-up) !important; border-left: 6px solid #d97706 !important; }
+[data-theme="light"] .neu-action-item { background: #e4e8ee !important; border: none !important; box-shadow: var(--neu-in-sm) !important; }
+[data-theme="light"] .neu-btn { box-shadow: var(--neu-up-sm) !important; border: none !important; }

@@ -116,7 +116,7 @@ function ProjectEta({ eta }) {
 function Kpi({ icon, value, label, sub, color, bg }) {
   return (
     <div style={{ background: C.card, border: `1px solid ${C.cardBorder}`, borderRadius: 14, padding: '16px 18px', display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-      <div className="dash-kpi-ico" style={{ width: 44, height: 44, borderRadius: 12, background: bg, color, display: 'grid', placeItems: 'center', fontSize: 20, flexShrink: 0 }}>{icon}</div>
+      <div className="dash-kpi-ico neu-in neu-in-lg" style={{ width: 44, height: 44, borderRadius: 12, background: bg, color, display: 'grid', placeItems: 'center', fontSize: 20, flexShrink: 0 }}>{icon}</div>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 38, fontWeight: 800, lineHeight: 1, color }}>{value}</div>
         <div style={{ color: C.soft, fontSize: 14, fontWeight: 600, marginTop: 2 }}>{label}</div>
@@ -146,18 +146,18 @@ function SignoffAction({ p, onConfirm }) {
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#f5c9a0', fontSize: 13 }}>
           Good:
           <input type="number" min="0" value={qty} onChange={e => setQty(e.target.value)}
-            style={{ width: 56, background: C.inner, border: '1px solid #6b3410', borderRadius: 6, color: C.text, padding: '4px 6px', fontSize: 14 }} />
+            className="neu-in" style={{ width: 56, background: C.inner, border: '1px solid #6b3410', borderRadius: 6, color: C.text, padding: '4px 6px', fontSize: 14 }} />
         </label>
       )}
       <button style={btn('#16a34a')} onClick={() => onConfirm(p, plate != null ? qty : null)}>✓ Mark Ready</button>
-      <Link to="/fleet" style={{ ...btn('#3a2412', '#f5c9a0'), fontWeight: 600 }} title="Bad print, link job and other options">Other options</Link>
+      <Link to="/fleet" className="neu-btn" style={{ ...btn('#3a2412', '#f5c9a0'), fontWeight: 600 }} title="Bad print, link job and other options">Other options</Link>
     </ActionBox>
   );
 }
 
 function ActionBox({ name, text, children }) {
   return (
-    <div style={{ background: '#1a0f06', border: '1px solid #6b3410', borderRadius: 10, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 14 }}>
+    <div className="neu-action-item" style={{ background: '#1a0f06', border: '1px solid #6b3410', borderRadius: 10, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 14 }}>
       <b style={{ color: C.text }}>{name}</b>
       <span style={{ color: '#f5c9a0' }}>{text}</span>
       {children}
@@ -179,7 +179,7 @@ function PrinterTile({ p, onOpen }) {
       <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, background: st.c }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <span style={{ fontWeight: 700, fontSize: 16, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
-        <span style={{ fontSize: 11.5, fontWeight: 700, padding: '3px 8px', borderRadius: 20, background: st.bg, color: st.c, whiteSpace: 'nowrap' }}>{st.label}</span>
+        <span className="neu-pill" style={{ '--pill': st.c, fontSize: 11.5, fontWeight: 700, padding: '3px 8px', borderRadius: 20, background: st.bg, color: st.c, whiteSpace: 'nowrap' }}>{st.label}</span>
       </div>
       <div style={{ color: C.soft, fontSize: 13, margin: '7px 0 6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
         {(printing || st === STATE.awaiting || st === STATE.plate) && p.job_name
@@ -357,7 +357,7 @@ export default function Dashboard() {
 
       {/* Actions waiting for the operator */}
       {actionCount > 0 && (
-        <div style={{ background: 'linear-gradient(90deg,#3b1d0b,#2a1608)', border: '1px solid #7c3a10', borderRadius: 14, padding: '14px 18px' }}>
+        <div className="neu-action" style={{ background: 'linear-gradient(90deg,#3b1d0b,#2a1608)', border: '1px solid #7c3a10', borderRadius: 14, padding: '14px 18px' }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: '#fdba74', marginBottom: 10 }}>
             ⚠ {actionCount === 1 ? '1 action is waiting for you' : `${actionCount} actions are waiting for you`}
           </div>
