@@ -23,7 +23,7 @@ const C = {
 
 // Card status: label, accent colour and pill background.
 const STATE = {
-  awaiting: { label: 'Awaiting sign-off', c: C.green,  bg: '#123d29' },
+  awaiting: { label: 'To confirm',        c: C.green,  bg: '#123d29' },
   plate:    { label: 'Remove free print', c: C.amber,  bg: '#3a2a06' },
   uploading:{ label: 'Sending file',      c: C.blue,   bg: '#13305e' },
   free:     { label: 'Free print',        c: C.violet, bg: '#2b1f4d' },

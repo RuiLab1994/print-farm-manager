@@ -10,6 +10,7 @@ The operators found the Dashboard hard to read (small, dim uppercase labels on a
 - client/src/pages/Dashboard.jsx: rewritten layout; uses `/api/printers` for live printer rows; imports `isAwaitingSignoff`, `hasPrinterError`, `hasFreePrintToClear` from AwaitingBadge.jsx
 - client/src/components/QuickPrintPanel.jsx: restyled to match
 - client/src/pages/Dashboard.jsx (follow-up): the "External spool" chip label is rendered as JSX text so the Italian build translates it (seen untranslated on the farm right after install)
+- client/src/pages/Dashboard.jsx (follow-up): card pill says "To confirm" (shorter) so long printer names are not cut on the farm screen
 - client/i18n/it.json: Italian for the new texts
 - docs/web-app.md: Dashboard section rewritten; CLAUDE.md: sync-pair row updated
 
