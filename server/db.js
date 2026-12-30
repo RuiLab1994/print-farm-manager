@@ -147,6 +147,8 @@ try {
     'p1p':             { label: 'P1P',             connector: 'bambu' },
     'a1':              { label: 'A1',              connector: 'bambu' },
     'a1-mini':         { label: 'A1 Mini',         connector: 'bambu' },
+    'kobra-s1':        { label: 'Kobra S1',        connector: 'anycubic' },
+    'kobra-s1-max':    { label: 'Kobra S1 Max',    connector: 'anycubic' },
   };
   // Collect every distinct model already in use across printers + gcodes
   const inUse = db.prepare(`

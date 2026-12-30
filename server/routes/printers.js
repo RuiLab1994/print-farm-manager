@@ -11,7 +11,7 @@ const { dropConnection } = require('../drivers');
 
 const upload = multer({ storage: multer.memoryStorage() });
 
-const NO_API_KEY_TYPES = new Set(['elegoo-centauri', 'klipper']); // types that store no api_key
+const NO_API_KEY_TYPES = new Set(['elegoo-centauri', 'klipper', 'anycubic']); // types that store no api_key
 
 // Normalize a raw model string to a canonical ID (lowercase, trimmed).
 // Validation against the registered model list is done via DB query at each call site.
@@ -103,6 +103,12 @@ module.exports = (db, scheduler = null) => {
       // Decoded printer errors (fork, docs/printer-errors.md)
       const bambuDriver = require('../drivers/bambu');
       for (const p of printers) if (p.type === 'bambu') p.errors = printerErrors.errorsFor(p, bambuDriver);
+    }
+    // Fork: Anycubic ACE slots and external spool, same display shape (docs/multi-brand.md).
+    if (printers.some(p => p.type === 'anycubic')) {
+      const { getAmsDetails } = require('../drivers/anycubic');
+      const { amsForDisplay } = require('../ams-display');
+      for (const p of printers) if (p.type === 'anycubic') p.ams = amsForDisplay(getAmsDetails(p), p.has_ams);
     }
     res.json(printers);
   });

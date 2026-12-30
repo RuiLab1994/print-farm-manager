@@ -33,6 +33,7 @@ No cloud. No subscriptions. No vendor lock-in.
 | **Bambu Lab** | MQTT + FTPS | X1C, P1S, and other Bambu models (with AMS slot selection) |
 | **Klipper** | Moonraker REST API | Voron and any Klipper-firmware printer |
 | **OctoPrint** | OctoPrint REST API | Any printer running OctoPrint / OctoPi |
+| **Anycubic** (fork) | LAN mode: HTTP handshake + MQTT over TLS (community protocol, not yet validated on hardware) | Kobra S1, Kobra S1 Max |
 
 ---
 

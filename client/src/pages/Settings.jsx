@@ -20,6 +20,7 @@ const CONNECTOR_OPTIONS = [
   { value: 'bambu',            label: 'Bambu (MQTT)' },
   { value: 'klipper',          label: 'Klipper (Moonraker)' },
   { value: 'octoprint',        label: 'OctoPrint' },
+  { value: 'anycubic',         label: 'Anycubic (LAN mode)' },
 ];
 const CONNECTOR_LABEL = {
   'prusa':            'Prusa (PrusaLink)',
@@ -28,9 +29,10 @@ const CONNECTOR_LABEL = {
   'bambu':            'Bambu (MQTT)',
   'klipper':          'Klipper (Moonraker)',
   'octoprint':        'OctoPrint',
+  'anycubic':         'Anycubic (LAN mode)',
 };
 // Connector types that do not use an API key
-const NO_API_KEY_TYPES = new Set(['elegoo-centauri', 'klipper']);
+const NO_API_KEY_TYPES = new Set(['elegoo-centauri', 'klipper', 'anycubic']);
 
 // Per-brand hints on where to find connection credentials
 const CREDENTIAL_HELP = {
@@ -40,6 +42,7 @@ const CREDENTIAL_HELP = {
   'bambu':            'Enable LAN Mode on the printer first. The Access Code is on the printer screen under Settings → WLAN; the Serial Number is under Settings → Device.',
   'klipper':          'No API key needed — just the IP of the machine running Moonraker. Port 7125 is used automatically.',
   'octoprint':        'API Key: in OctoPrint under Settings → API. If OctoPrint isn\'t on port 80 (commonly :5000), include the port in the IP field, e.g. 192.168.1.50:5000.',
+  'anycubic':         'Turn on LAN mode on the printer (Settings, Network). Only the IP address is needed. LAN mode disconnects the Anycubic cloud app. Driver built from a community protocol, not yet validated on hardware.',
 };
 
 export default function Settings() {
@@ -876,7 +879,7 @@ export default function Settings() {
                 value={addForm.name}
                 onChange={e => setAddForm(p => ({ ...p, name: e.target.value }))}
                 required
-                placeholder={addForm.type === 'elegoo-centauri' ? 'Centauri_01' : addForm.type === 'elegoo-centauri2' ? 'CC2_01' : addForm.type === 'bambu' ? 'Bambu_X1C_01' : addForm.type === 'klipper' ? 'Voron_01' : addForm.type === 'octoprint' ? 'OctoPi_01' : 'MK4S_11'}
+                placeholder={addForm.type === 'elegoo-centauri' ? 'Centauri_01' : addForm.type === 'elegoo-centauri2' ? 'CC2_01' : addForm.type === 'bambu' ? 'Bambu_X1C_01' : addForm.type === 'klipper' ? 'Voron_01' : addForm.type === 'octoprint' ? 'OctoPi_01' : addForm.type === 'anycubic' ? 'Kobra_S1_01' : 'MK4S_11'}
                 style={inputStyle}
               />
             </div>
@@ -916,7 +919,7 @@ export default function Settings() {
                 />
               </div>
             )}
-            {addForm.type === 'bambu' && (
+            {(addForm.type === 'bambu' || addForm.type === 'anycubic') && (
               <div>
                 <label style={{ display: 'block', fontSize: 12, color: '#94a3b8', marginBottom: 4 }}>AMS</label>
                 <select

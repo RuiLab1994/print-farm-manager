@@ -166,6 +166,20 @@ OctoPrint is a plain HTTP REST API (no persistent connection, `X-Api-Key` auth),
 
 Unlike PrusaLink (`FINISHED` state) or Moonraker (`complete` state), OctoPrint has no persistent "just completed" flag — after a print finishes it reports the same `operational` flags as a printer that never printed. The driver detects completion by combining flags with the job endpoint: not printing/paused, a job file is still loaded, and `progress.completion === 100`. This condition clears itself once the next print starts (completion resets), and `poller.js` only reacts to it once since it only fires `statusChange` on a DB status transition — so no additional per-printer state needs to live in the driver.
 
+## Anycubic Notes (fork)
+
+Anycubic publishes no local API. `server/drivers/anycubic.js` is implemented from the community reverse-engineered LAN protocol in [chrisfore/anycubic_ha_local](https://github.com/chrisfore/anycubic_ha_local), which its author validated on a Kobra S1 Max (firmware 2.6.9.6). **Not yet validated on hardware in this farm.**
+
+- Prerequisite: LAN mode on the printer (Settings, Network). LAN mode disconnects the Anycubic cloud app and turns off the printer's AI spaghetti detection. In cloud mode the driver stays OFFLINE.
+- Credentials: `printer.ip` only. The printer hands out its MQTT login in a handshake: `GET :18910/info` (token, ctrlInfoUrl, modelId, fileUploadurl), then a signed `POST` to ctrlInfoUrl whose answer is decrypted with AES-128-CBC (key `token[16..32]`, IV the answer's token). Both URLs are moved onto the entered IP.
+- Connection: persistent MQTT over TLS (self-signed certificate) like Bambu, one connection per printer in a module-level Map. Reports arrive on `anycubic/anycubicCloud/v1/printer/public/{modelId}/{deviceId}/{type}`, queries and commands go to `.../v1/web/printer/{modelId}/{deviceId}/{type}`. After 60 s disconnected the handshake runs again.
+- Status: `info` is the lifecycle source but is pushed slowly, so it is queried on every poll. OFFLINE until the first `info` after each (re)connect.
+  - `state: busy` with `project.state` preheating, auto_leveling, vibrating, flow_calibrating, printing, resuming, resumed: PRINTING (`pause: 1` makes it PAUSED); pausing, paused: PAUSED; stopping, stoped: STOPPED or ERROR; finished: FINISHED; anything else: UNKNOWN.
+  - `state: free`: `last_project.state` finished stays latched as FINISHED until the next job (like Bambu's FINISH), stoped as STOPPED, otherwise IDLE.
+  - Stop vs fault: the `print` report envelope carries the stop code. 10601 (stopped by user), or no code seen (cold start), is STOPPED; any other code is ERROR.
+- Upload and start: multipart `POST` to fileUploadurl with a text field `filename` and a file field `gcode`, header `X-File-Length`; then `print/start` naming the stored file (a 3MF is kept as `<stem>.gcode`). Code 200 is accepted, 10101 busy. A start is sent once only: on this firmware a refused start overwrites the record of the running job, so the driver refuses a second start while one is pending (UPLOAD_CONFLICT) and reports PRINTING, never the previous job's latched FINISHED, until `info` shows the new job (UNKNOWN after 10 minutes).
+- Spools: ACE slots from `multiColorBox` (`getInfo`) as slots 0 to 3, external spool from `extfilbox` as slot -1, in the same shape as Bambu AMS so the material check and the Fleet display work unchanged. Single-filament files only: file filament 1 is mapped to the chosen ACE slot, or `use_ams: false` for the external spool. Spool settings cannot be changed from the farm, and there is no camera.
+
 ## G-Code Filename Parsing
 
 The existing Prusa Slicer filename regex (`^(\d+)x ... .bgcode$`) will not match Elegoo/OrcaSlicer output. This is fine — the system already handles parse failures gracefully: it returns `parse_failed: true` and the operator enters `parts_per_plate` and model manually. No code change is needed for G-code parsing in Phase 6.

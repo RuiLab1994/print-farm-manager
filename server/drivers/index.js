@@ -13,6 +13,7 @@ const LOADERS = {
   'bambu':            () => require('./bambu'),
   'klipper':          () => require('./klipper'),
   'octoprint':        () => require('./octoprint'),
+  'anycubic':         () => require('./anycubic'),
 };
 
 // Drivers that have actually been loaded this process. Used by dropConnection

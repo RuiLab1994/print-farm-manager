@@ -958,5 +958,7 @@
  "Light theme": "Tema chiaro",
  "Dark": "Scuro",
  "Light mode": "Chiaro",
- "Dark mode": "Scuro"
+ "Dark mode": "Scuro",
+ "Anycubic (LAN mode)": "Anycubic (modalità LAN)",
+ "Turn on LAN mode on the printer (Settings, Network). Only the IP address is needed. LAN mode disconnects the Anycubic cloud app. Driver built from a community protocol, not yet validated on hardware.": "Attiva la modalità LAN sulla stampante (Impostazioni, Rete). Serve solo l'indirizzo IP. La modalità LAN scollega l'app cloud Anycubic. Driver costruito su un protocollo della community, non ancora verificato sulla stampante."
 }

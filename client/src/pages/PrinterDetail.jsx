@@ -224,7 +224,7 @@ export default function PrinterDetail() {
           model: detailsDraft.model,
           loaded_material: detailsDraft.loaded_material.trim() || null,
           loaded_color: detailsDraft.loaded_color.trim() || null,
-          ...(printer.type === 'bambu' && { has_ams: detailsDraft.has_ams }),
+          ...((printer.type === 'bambu' || printer.type === 'anycubic') && { has_ams: detailsDraft.has_ams }),
         }),
       });
       if (!res.ok) {
@@ -383,7 +383,7 @@ export default function PrinterDetail() {
                   {groups.map(g => <option key={g} value={g} />)}
                 </datalist>
               </label>
-              {printer.type === 'bambu' && (
+              {(printer.type === 'bambu' || printer.type === 'anycubic') && (
                 <label style={detailLabelStyle}>
                   AMS
                   <select
@@ -491,7 +491,7 @@ export default function PrinterDetail() {
             {printer.type && printer.type !== 'prusa' && (
               <span>Connector: <span style={{ color: '#94a3b8' }}>{printer.type}</span></span>
             )}
-            {printer.type === 'bambu' && (
+            {(printer.type === 'bambu' || printer.type === 'anycubic') && (
               <span>AMS: <span style={{ color: '#94a3b8' }}>{printer.has_ams == null ? 'Automatic' : printer.has_ams === 1 ? 'Yes' : 'No (external spool)'}</span></span>
             )}
             {(printer.loaded_material || printer.loaded_color) && (

@@ -2,6 +2,23 @@
 
 ---
 
+## 2026-12-30: feat(drivers) add Anycubic connector (fork)
+
+The farm is adding an Anycubic Kobra S1 Max (LAN mode on). Anycubic publishes no local API, so this driver is implemented from the community reverse-engineered LAN protocol in chrisfore/anycubic_ha_local (validated by its author on a Kobra S1 Max, firmware 2.6.9.6). It is not yet validated on hardware in this farm: none of status mapping, upload and auto-start, a single FINISHED credit, cancel from the printer screen, or power-cycle recovery has been observed on a real printer yet. Only the IP is needed: the MQTT login comes from the printer's own handshake. A print start is sent at most once per dispatch, because on this firmware a refused start overwrites the record of the running job, and the latched result of the previous job is never reported between the start and the new job showing up. No new dependency (mqtt, axios, form-data and Node crypto were already in use). No change to part counting.
+
+### Changes
+- server/drivers/anycubic.js (new): handshake, MQTT reports, status mapping, upload and start, cancel, ACE and external spool, telemetry and pause/resume/stop/light
+- server/drivers/index.js: `anycubic` loader
+- server/routes/models.js: `anycubic` in VALID_CONNECTORS
+- server/routes/printers.js: `anycubic` in NO_API_KEY_TYPES; printer list carries the Anycubic spools
+- server/db.js: Kobra S1 and Kobra S1 Max model labels
+- client/src/pages/Settings.jsx: connector option, label, help text, placeholder, AMS (ACE) choice
+- client/src/pages/PrinterDetail.jsx, Fleet.jsx: AMS (ACE) setting and spool display for Anycubic
+- server/tests/anycubic-driver.test.js (new): handshake, state table, stale replay, upload form, start once, busy, spools, controls
+- docs/multi-brand.md, README.md, docs/installation.md: Anycubic section, table rows
+
+---
+
 ## 2026-12-30: Neumorphic light theme (fork)
 
 The operators did not like the first light theme (a plain colour flip) and approved a neumorphic mockup: pearl-grey surfaces, raised cards, pressed wells, solid status colours. The light theme now maps neutral dark surfaces to one pearl grey and adds the shadows in CSS by matching the colour variable in each element's inline background, so every page gets the same treatment without per-page rewrites. The Dashboard and sidebar get the details of the mockup (solid pills, amber-edged actions strip, pressed KPI icons, two-way theme switch). The dark theme is unchanged. No server change.
