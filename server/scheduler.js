@@ -2,7 +2,7 @@ const EventEmitter = require('events');
 const fs = require('fs');
 const path = require('path');
 const { getDriver } = require('./drivers');
-const { candidateSql, SCHEDULER_COLUMNS, materialBinds, printerMaterialColumns } = require('./candidate-query');
+const { candidateSql, SCHEDULER_COLUMNS, materialBinds, printerMaterialColumns, hasQueueRank } = require('./candidate-query');
 const { chooseAmsSlot } = require('./ams-slot');
 const quickPrints = require('./quick-prints');
 const notifications = require('./notifications');
@@ -372,11 +372,12 @@ class JobScheduler extends EventEmitter {
       ? this.db.prepare(`SELECT ${matCols.join(', ')} FROM printers WHERE id = ?`).get(printer.id) || {}
       : {};
     const matBinds = materialBinds({ ...printer, ...matFresh });
+    const ranked = hasQueueRank(this.db);
 
     while (true) {
       // Eligibility rules and priority ordering live in server/candidate-query.js so the
       // schedule projection asks the identical question without a second copy to drift.
-      candidate = this.db.prepare(candidateSql(SCHEDULER_COLUMNS, skippedPartIds.length))
+      candidate = this.db.prepare(candidateSql(SCHEDULER_COLUMNS, skippedPartIds.length, { ranked }))
         .get(printer.model, printer.group_name, ...matBinds, printer.loaded_color, ...skippedPartIds);
 
       if (!candidate) {

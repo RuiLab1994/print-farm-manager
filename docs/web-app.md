@@ -311,8 +311,19 @@ Live job queue that polls `GET /api/jobs` every 15 seconds.
 `client/src/pages/PrintQueue.jsx`, route `/fleet/queue`, listed under Fleet in the sidebar.
 
 Answers "what is waiting to print, and who can print it?" in one list. Each row is an open part
-of an active project, numbered in the order the scheduler considers them (project priority, then
-part order within the project, the same ordering as `server/candidate-query.js`). Data comes from
+of an active project, numbered in the order the scheduler considers them (the same ordering as
+`server/candidate-query.js`).
+
+**Print order (fork, 2026-12-30).** The operators decided that print priority is set only here.
+Each row has a drag handle ⠿ (pointer events, so mouse and touch both work; the page scrolls when
+dragging near the top or bottom edge) and up/down arrows. Dropping saves the whole list at once
+with `PUT /api/parts/queue/order`, which stores each part's position in `parts.queue_rank`; the
+scheduler, the schedule projection and this list all order by it first, across projects. Parts
+never placed (new parts) have no rank, come after the ranked ones in the old order (project
+priority, then part order) and carry a NEW badge. A paused project's parts leave the list and
+come back at their rank. Reordering is disabled while the "only parts with no match" filter is
+on, since a filtered list cannot express the full order. The Projects page says that project order
+no longer decides priority. Data comes from
 `GET /api/parts/queue`, which builds each row from the same per-part rules as the Projects page's
 "Why isn't this printing?" check, so the two never disagree.
 

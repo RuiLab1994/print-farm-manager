@@ -546,9 +546,30 @@ Optional query param `?project_id=N` to filter by project. Results ordered by `s
 
 Each part includes `active_qty` — the sum of `parts_per_plate` across all `uploading` or `printing` jobs for that part. Used by the progress bars in the Projects and Dashboard pages to show in-flight work.
 
+### `PUT /api/parts/queue/order`
+
+Fork: sets the print order from the Print Queue page. Only this order decides priority (project priority only orders parts that were never placed).
+
+```json
+{ "part_ids": [7, 3, 4] }
+```
+
+`part_ids` (required): the queue top to bottom, distinct integer part ids; position `n` is stored as `parts.queue_rank = n`. Parts not listed keep their rank. New parts have no rank and come after all ranked parts until placed.
+
+Success: `200`
+
+```json
+{ "success": true, "part_ids": [7, 3, 4] }
+```
+
+| Status | When |
+|---|---|
+| 400 | `part_ids` missing, empty, not integers, or with duplicates |
+| 404 | A listed part does not exist (nothing is changed) |
+
 ### `GET /api/parts/queue`
 
-Data for the Print Queue page (Fleet > Print Queue). Every `open` part of every `active` project, in the order the scheduler considers them (project `priority`, project age, part `sort_order`, part age: the same `ORDER BY` as `server/candidate-query.js`), each with the printers that match it or, when none do, the reasons why. Read-only. No parameters, so no `400`/`404` cases.
+Data for the Print Queue page (Fleet > Print Queue). Every `open` part of every `active` project, in the order the scheduler considers them (fork: `queue_rank` first, set by dragging in the Print Queue; parts without a rank after, by project `priority`, project age, part `sort_order`, part age: the same `ORDER BY` as `server/candidate-query.js`, `queueOrderSql`), each with the printers that match it or, when none do, the reasons why. Read-only. No parameters, so no `400`/`404` cases.
 
 ```json
 {
@@ -557,7 +578,7 @@ Data for the Print Queue page (Fleet > Print Queue). Every `open` part of every 
     {
       "position": 1,
       "part_id": 7, "part_name": "Hinge",
-      "project_id": 2, "project_name": "Rush order", "project_priority": 0,
+      "project_id": 2, "project_name": "Rush order", "project_priority": 0, "queue_rank": 1,
       "target_qty": 20, "completed_qty": 6, "active_qty": 2, "remaining_qty": 14,
       "dispatchable": true,
       "blockers": [],

@@ -33,7 +33,7 @@
 // re-renders an identical schedule instead of shuffling blocks every time the page polls,
 // while any real change reshuffles the tie.
 
-const { candidateSql, PROJECTION_COLUMNS, materialBinds, printerMaterialColumns } = require('./candidate-query');
+const { candidateSql, PROJECTION_COLUMNS, materialBinds, printerMaterialColumns, hasQueueRank } = require('./candidate-query');
 const { fingerprint } = require('./schedule-state');
 
 // Block length used when neither the G-code nor the part carries an estimate. Blocks that
@@ -300,11 +300,12 @@ function projectSchedule(db, options = {}) {
   // _reserveJob does when it hits a part's ceiling.
   const fullyPlanned = new Set();
   let truncated = false;
+  const ranked = hasQueueRank(db);
 
   function tryAssign(lane) {
     const skip = [...fullyPlanned];
     for (;;) {
-      const row = db.prepare(candidateSql(PROJECTION_COLUMNS, skip.length)).get(
+      const row = db.prepare(candidateSql(PROJECTION_COLUMNS, skip.length, { ranked })).get(
         lane.model, lane.group_name, ...materialBinds(lane), lane.loaded_color, ...skip
       );
       if (!row) return null;

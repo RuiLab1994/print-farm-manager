@@ -1465,6 +1465,13 @@ export default function Projects() {
           </button>
         </div>
 
+        {/* Fork (docs/web-app.md, Print Queue): the print order is set only in the Print
+            Queue; reordering projects here only changes how this list is shown and where
+            new parts start before the operator places them. */}
+        <div style={{ background: '#13305e', border: '1px solid #1e40af', color: '#bfdbfe', borderRadius: 6, padding: '8px 12px', fontSize: 13, marginBottom: 16 }}>
+          The print priority is set only in the <Link to="/fleet/queue" style={{ color: '#fff', fontWeight: 700 }}>Print Queue</Link>, by dragging the parts. The order of projects here does not change what prints first.
+        </div>
+
         {(draftCount > 0 || pausedCount > 0 || completedCount > 0) && (
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 16 }}>
             {draftCount > 0 && (

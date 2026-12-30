@@ -77,7 +77,8 @@ beforeEach(() => {
       updated_at          INTEGER NOT NULL,
       sort_order          INTEGER NOT NULL DEFAULT 0,
       print_time_seconds  INTEGER,
-      material_grams      REAL
+      material_grams      REAL,
+      queue_rank          INTEGER
     );
     CREATE TABLE gcodes (
       id                INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -153,8 +154,8 @@ beforeEach(() => {
   `).run(now, now);
 
   db.prepare(`
-    INSERT INTO parts (project_id, name, target_qty, completed_qty, status, created_at, updated_at, sort_order, print_time_seconds, material_grams)
-    VALUES (1, 'Estimated Part', 10, 0, 'open', ?, ?, 0, 7350, 42.5)
+    INSERT INTO parts (project_id, name, target_qty, completed_qty, status, created_at, updated_at, sort_order, print_time_seconds, material_grams, queue_rank)
+    VALUES (1, 'Estimated Part', 10, 0, 'open', ?, ?, 0, 7350, 42.5, 3)
   `).run(now, now);
 
   db.prepare(`
@@ -262,6 +263,7 @@ describe('Backup export/restore — column round-trip regression', () => {
       const part = db.prepare('SELECT * FROM parts WHERE id = 1').get();
       expect(part.print_time_seconds).toBe(7350);
       expect(part.material_grams).toBe(42.5);
+      expect(part.queue_rank).toBe(3);
 
       const gcode = db.prepare('SELECT * FROM gcodes WHERE id = 1').get();
       expect(gcode.ams_slot).toBe(2);

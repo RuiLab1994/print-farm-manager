@@ -71,7 +71,24 @@ function printerMaterialColumns(db) {
   try { names = db.prepare("SELECT name FROM pragma_table_info('printers')").all().map(r => r.name); } catch (_) {}
   return ['has_ams', 'live_filaments'].filter(c => names.includes(c));
 }
-function candidateSql(selectColumns, excludeCount = 0) {
+// Fork (docs/web-app.md, Print Queue): the operator sets the print order by dragging parts
+// in the Print Queue, stored as parts.queue_rank. Only that order counts: ranked parts come
+// first, by rank; parts not ranked yet (new parts) come after them, in the old order
+// (project priority, then part order) until the operator places them. Installs and test
+// schemas without the column keep the old order.
+const BASE_ORDER = 'projects.priority ASC, projects.created_at ASC, parts.sort_order ASC, parts.created_at ASC';
+
+function hasQueueRank(db) {
+  try {
+    return db.prepare("SELECT name FROM pragma_table_info('parts')").all().some(r => r.name === 'queue_rank');
+  } catch (_) { return false; }
+}
+
+function queueOrderSql(ranked) {
+  return ranked ? `parts.queue_rank IS NULL, parts.queue_rank ASC, ${BASE_ORDER}` : BASE_ORDER;
+}
+
+function candidateSql(selectColumns, excludeCount = 0, { ranked = false } = {}) {
   const excludeClause = excludeCount > 0
     ? `AND parts.id NOT IN (${Array.from({ length: excludeCount }, () => '?').join(',')})`
     : '';
@@ -96,7 +113,7 @@ ${selectColumns}
                     ELSE UPPER(?) = UPPER(COALESCE(gcodes.required_material, projects.required_material)) END)
           AND (COALESCE(gcodes.required_color, projects.required_color) IS NULL OR COALESCE(gcodes.required_color, projects.required_color) = ?)
           ${excludeClause}
-        ORDER BY projects.priority ASC, projects.created_at ASC, parts.sort_order ASC, parts.created_at ASC
+        ORDER BY ${queueOrderSql(ranked)}
         LIMIT 1
       `;
 }
@@ -132,4 +149,5 @@ const PROJECTION_COLUMNS = `          parts.id          AS part_id,
 module.exports = {
   candidateSql, SCHEDULER_COLUMNS, PROJECTION_COLUMNS,
   materialBinds, effectiveMaterial, materialMatches, printerMaterialColumns,
+  hasQueueRank, queueOrderSql,
 };

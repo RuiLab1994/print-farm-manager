@@ -116,6 +116,9 @@ try { db.exec('ALTER TABLE gcodes ADD COLUMN required_color TEXT'); } catch (_) 
 // Bambu printer reports per slot (JSON {"-1": "PETG", "0": "PLA"}, NULL = not reported).
 try { db.exec('ALTER TABLE gcodes ADD COLUMN detected_material TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE printers ADD COLUMN live_filaments TEXT'); } catch (_) {}
+// Fork (docs/web-app.md, Print Queue): print order set by dragging in the Print Queue.
+// NULL = not placed yet (new part): after the ranked ones. Only the queue sets priority.
+try { db.exec('ALTER TABLE parts ADD COLUMN queue_rank INTEGER'); } catch (_) {}
 try { db.exec('ALTER TABLE projects ADD COLUMN required_material TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE projects ADD COLUMN required_color TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE projects ADD COLUMN allowed_groups TEXT'); } catch (_) {}

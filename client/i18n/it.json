@@ -939,5 +939,17 @@
  "next finish {} ({})": "prossima fine {} ({})",
  "External spool not set: it gets no jobs that need a material": "Bobina esterna non impostata: non riceve lavori con un materiale richiesto",
  "Free print finished: remove it from the plate": "Stampa libera finita: togli il pezzo dal piatto",
- "Print finished: confirm it": "Stampa finita: confermala"
+ "Print finished: confirm it": "Stampa finita: confermala",
+ "Drag to change the print order": "Trascina per cambiare l'ordine di stampa",
+ "Move up": "Sposta su",
+ "Move down": "Sposta giù",
+ "Not placed yet: it comes after the parts you have ordered. Drag it where you want it.": "Non ancora posizionato: viene dopo i pezzi che hai ordinato. Trascinalo dove vuoi.",
+ "Saving the order failed:": "Salvataggio dell'ordine non riuscito:",
+ "Order saved: the farm follows it from now": "Ordine salvato: il farm lo segue da ora",
+ "The order in which the farm prints the parts: the first one goes to the next free printer that can print it.": "L'ordine in cui il farm stampa i pezzi: il primo va alla prossima stampante libera che può stamparlo.",
+ "Drag a part by the handle ⠿": "Trascina un pezzo dalla maniglia ⠿",
+ "(or use the arrows) to change its priority; the order is saved at once. New parts go to the bottom. Tags are the printers whose model, group and loaded filament match the part; NEXT marks a free printer that would print this part on its next dispatch.": "(o usa le frecce) per cambiarne la priorità; l'ordine si salva subito. I pezzi nuovi vanno in fondo. Le etichette sono le stampanti con modello, gruppo e filamento compatibili; PROSSIMO indica una stampante libera che stamperebbe questo pezzo al prossimo invio.",
+ "NEW": "NUOVO",
+ "The print priority is set only in the": "La priorità di stampa si decide solo nella",
+ ", by dragging the parts. The order of projects here does not change what prints first.": ", trascinando i pezzi. L'ordine dei progetti qui non cambia cosa si stampa prima."
 }

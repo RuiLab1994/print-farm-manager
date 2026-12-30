@@ -61,23 +61,50 @@ function PrinterTag({ match }) {
   );
 }
 
-function QueueRow({ part }) {
+const arrowBtn = (disabled) => ({
+  background: 'none', border: 'none', color: disabled ? '#2d3748' : '#64748b', cursor: disabled ? 'default' : 'pointer',
+  fontSize: 11, lineHeight: 1, padding: '2px 4px',
+});
+
+// Fork (docs/web-app.md, Print Queue): drag handle and up/down arrows set the print
+// order, the only thing that decides priority. `dragging` lifts the row being moved.
+function QueueRow({ part, position, canReorder, dragging, isNew, onHandleDown, onMove, isFirst, isLast }) {
   const hasMatches = part.matches.length > 0;
   return (
-    <div className="pq-row" style={{
-      background: '#131720',
-      border: `1px solid ${hasMatches ? '#1e2433' : '#7f1d1d'}`,
+    <div className="pq-row pq-item" data-id={part.part_id} style={{
+      background: dragging ? '#18223a' : '#131720',
+      border: `1px solid ${dragging ? '#3b82f6' : hasMatches ? '#1e2433' : '#7f1d1d'}`,
+      boxShadow: dragging ? '0 10px 30px rgba(0,0,0,.5), 0 0 0 3px rgba(59,130,246,.2)' : 'none',
       borderRadius: 8,
       padding: '12px 14px',
+      position: 'relative', zIndex: dragging ? 2 : 'auto',
     }}>
       {/* Part */}
-      <div style={{ display: 'flex', gap: 12, minWidth: 0 }}>
+      <div style={{ display: 'flex', gap: 10, minWidth: 0 }}>
+        {canReorder && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+            <span
+              onPointerDown={e => onHandleDown(e, part.part_id)}
+              title="Drag to change the print order"
+              style={{ cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none', color: dragging ? '#93c5fd' : '#64748b',
+                fontSize: 20, lineHeight: 1, padding: '6px 4px', userSelect: 'none' }}
+            >⠿</span>
+            <span style={{ display: 'flex', flexDirection: 'column' }}>
+              <button type="button" aria-label="Move up" title="Move up" disabled={isFirst} onClick={() => onMove(part.part_id, -1)} style={arrowBtn(isFirst)}>▲</button>
+              <button type="button" aria-label="Move down" title="Move down" disabled={isLast} onClick={() => onMove(part.part_id, 1)} style={arrowBtn(isLast)}>▼</button>
+            </span>
+          </div>
+        )}
         <div style={{
-          color: '#64748b', fontSize: 13, fontWeight: 700, minWidth: 28,
-          textAlign: 'right', fontVariantNumeric: 'tabular-nums', paddingTop: 1,
-        }}>{part.position}</div>
+          color: dragging ? '#fff' : '#94a3b8', background: dragging ? '#2563eb' : '#1e2433',
+          fontSize: 13, fontWeight: 700, width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
+          display: 'grid', placeItems: 'center', fontVariantNumeric: 'tabular-nums',
+        }}>{position}</div>
         <div style={{ minWidth: 0 }}>
-          <div style={{ color: '#e2e8f0', fontWeight: 600, fontSize: 14, overflowWrap: 'anywhere' }}>{part.part_name}</div>
+          <div style={{ color: '#e2e8f0', fontWeight: 600, fontSize: 14, overflowWrap: 'anywhere' }}>
+            {part.part_name}
+            {isNew && <span title="Not placed yet: it comes after the parts you have ordered. Drag it where you want it." style={{ marginLeft: 8, fontSize: 10, fontWeight: 800, color: '#a78bfa', background: '#2b1f4d', borderRadius: 4, padding: '1px 6px', verticalAlign: 'middle' }}>NEW</span>}
+          </div>
           <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 2, overflowWrap: 'anywhere' }}>{part.project_name}</div>
           <div style={{ color: '#64748b', fontSize: 12, marginTop: 4 }}>
             {part.completed_qty} / {part.target_qty} done
@@ -116,6 +143,13 @@ export default function PrintQueue() {
   const [loadError, setLoadError] = useState(null);
   const [dirty, setDirty]         = useState(false);
   const [onlyUnmatched, setOnlyUnmatched] = useState(false);
+  // Fork: print order set by the operator. `order` is the local list of part ids while a
+  // drag is in progress or being saved (optimistic, so the row stays where it was
+  // dropped; replaced by the server's order on the next load). `dragId` is the row moving.
+  const [order, setOrder]   = useState(null);
+  const [dragId, setDragId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const orderRef = useRef(null);
 
   // Read inside the polling callbacks so they keep a stable identity across payloads.
   const versionRef = useRef(null);
@@ -132,6 +166,7 @@ export default function PrintQueue() {
       versionRef.current = payload.version;
       hasDataRef.current = true;
       setData(payload);
+      setOrder(null);
       setDirty(false);
       setLoadError(null);
     } catch (err) {
@@ -176,6 +211,89 @@ export default function PrintQueue() {
     return () => window.removeEventListener(SCHEDULE_DIRTY_EVENT, onDirty);
   }, [fetchQueue]);
 
+  async function saveOrder(ids) {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/parts/queue/order', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ part_ids: ids }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        showToast('Saving the order failed: ' + (body.error || res.status), 'error');
+      } else {
+        showToast('Order saved: the farm follows it from now');
+      }
+    } catch (err) {
+      showToast('Saving the order failed: ' + err.message, 'error');
+    } finally {
+      setSaving(false);
+      fetchQueue();
+    }
+  }
+
+  function currentIds() {
+    return orderRef.current || order || (data ? data.parts.map(p => p.part_id) : []);
+  }
+
+  function moveBy(id, delta) {
+    const ids = [...currentIds()];
+    const i = ids.indexOf(id);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    setOrder(ids);
+    saveOrder(ids);
+  }
+
+  // Drag with pointer events, so mouse and touch work the same. The row follows the
+  // pointer by swapping places with the row it passes the middle of.
+  function onHandleDown(e, id) {
+    e.preventDefault();
+    const start = currentIds();
+    orderRef.current = [...start];
+    setOrder(orderRef.current);
+    setDragId(id);
+    const handle = e.currentTarget;
+    try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+
+    const onMovePointer = (ev) => {
+      if (ev.clientY < 70) window.scrollBy(0, -14);
+      else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
+      const rows = [...document.querySelectorAll('.pq-item')];
+      const ids = orderRef.current;
+      const from = ids.indexOf(id);
+      for (const row of rows) {
+        const rid = Number(row.dataset.id);
+        if (rid === id) continue;
+        const rect = row.getBoundingClientRect();
+        const to = ids.indexOf(rid);
+        const mid = rect.top + rect.height / 2;
+        const passed = to > from ? ev.clientY > mid : ev.clientY < mid;
+        const inside = ev.clientY >= rect.top && ev.clientY <= rect.bottom;
+        if (inside && passed) {
+          const next = ids.filter(x => x !== id);
+          next.splice(to, 0, id);
+          orderRef.current = next;
+          setOrder(next);
+          break;
+        }
+      }
+    };
+    const onUp = () => {
+      handle.removeEventListener('pointermove', onMovePointer);
+      handle.removeEventListener('pointerup', onUp);
+      handle.removeEventListener('pointercancel', onUp);
+      const finalIds = orderRef.current;
+      orderRef.current = null;
+      setDragId(null);
+      if (finalIds && finalIds.join(',') !== start.join(',')) saveOrder(finalIds);
+      else setOrder(null);
+    };
+    handle.addEventListener('pointermove', onMovePointer);
+    handle.addEventListener('pointerup', onUp);
+    handle.addEventListener('pointercancel', onUp);
+  }
+
   const heading = <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>Print Queue</h1>;
 
   if (loading) {
@@ -204,7 +322,9 @@ export default function PrintQueue() {
     );
   }
 
-  const parts = data.parts;
+  const byId = new Map(data.parts.map(p => [p.part_id, p]));
+  const parts = order ? order.map(id => byId.get(id)).filter(Boolean) : data.parts;
+  const anyRanked = data.parts.some(p => p.queue_rank != null);
   const unmatchedCount = parts.filter(p => p.matches.length === 0).length;
   const shown = onlyUnmatched ? parts.filter(p => p.matches.length === 0) : parts;
 
@@ -240,11 +360,12 @@ export default function PrintQueue() {
         )}
       </div>
 
-      <p style={{ color: '#64748b', fontSize: 12.5, margin: '0 0 14px', maxWidth: 760, lineHeight: 1.6 }}>
-        Open parts from active projects, in the order the scheduler considers them: project
-        priority, then part order. Tags are the printers whose model, group, and loaded
-        filament match the part, whether or not they are free right now. NEXT marks a free
-        printer that would print this part on its next dispatch.
+      <p style={{ color: '#94a3b8', fontSize: 13, margin: '0 0 14px', maxWidth: 780, lineHeight: 1.6 }}>
+        The order in which the farm prints the parts: the first one goes to the next free printer
+        that can print it. <b style={{ color: '#e2e8f0' }}>Drag a part by the handle ⠿</b> (or use the arrows) to change its
+        priority; the order is saved at once. New parts go to the bottom. Tags are the printers
+        whose model, group and loaded filament match the part; NEXT marks a free printer that
+        would print this part on its next dispatch.
       </p>
 
       {parts.length > 0 && (
@@ -279,7 +400,20 @@ export default function PrintQueue() {
         />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {shown.map((p) => <QueueRow key={p.part_id} part={p} />)}
+          {shown.map((p, i) => (
+            <QueueRow
+              key={p.part_id}
+              part={p}
+              position={parts.indexOf(p) + 1}
+              canReorder={!onlyUnmatched && !saving}
+              dragging={dragId === p.part_id}
+              isNew={anyRanked && p.queue_rank == null}
+              onHandleDown={onHandleDown}
+              onMove={moveBy}
+              isFirst={i === 0}
+              isLast={i === shown.length - 1}
+            />
+          ))}
         </div>
       )}
     </div>

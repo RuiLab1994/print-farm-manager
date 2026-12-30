@@ -5,7 +5,7 @@ const partLedger = require('../partLedger');
 const router  = express.Router();
 
 const { normalizePrintTime } = require('../estimate-input');
-const { candidateSql, PROJECTION_COLUMNS, materialBinds, materialMatches, effectiveMaterial } = require('../candidate-query');
+const { candidateSql, PROJECTION_COLUMNS, materialBinds, materialMatches, effectiveMaterial, hasQueueRank, queueOrderSql } = require('../candidate-query');
 const { fingerprint } = require('../schedule-state');
 
 const GCODE_DIR = path.join(__dirname, '..', 'gcode');
@@ -72,7 +72,7 @@ module.exports = (db, scheduler = null) => {
   function nextUpFor(printer) {
     const skip = [];
     while (true) {
-      const row = db.prepare(candidateSql(PROJECTION_COLUMNS, skip.length)).get(
+      const row = db.prepare(candidateSql(PROJECTION_COLUMNS, skip.length, { ranked: hasQueueRank(db) })).get(
         printer.model, printer.group_name, ...materialBinds(printer), printer.loaded_color, ...skip
       );
       if (!row) return null;
@@ -284,7 +284,7 @@ module.exports = (db, scheduler = null) => {
              projects.priority AS project_priority
       FROM parts JOIN projects ON projects.id = parts.project_id
       WHERE parts.status = 'open' AND projects.status = 'active'
-      ORDER BY projects.priority ASC, projects.created_at ASC, parts.sort_order ASC, parts.created_at ASC
+      ORDER BY ${queueOrderSql(hasQueueRank(db))}
     `).all();
 
     const ctx = newContext();
@@ -307,6 +307,7 @@ module.exports = (db, scheduler = null) => {
         project_id:       part.project_id,
         project_name:     part.project_name,
         project_priority: part.project_priority,
+        queue_rank:       part.queue_rank ?? null,
         target_qty:       part.target_qty,
         completed_qty:    part.completed_qty,
         active_qty:       part.active_qty,
@@ -384,6 +385,26 @@ module.exports = (db, scheduler = null) => {
     }
 
     res.status(201).json(db.prepare('SELECT * FROM parts WHERE id = ?').get(result.lastInsertRowid));
+  });
+
+  // PUT /api/parts/queue/order (fork, docs/web-app.md Print Queue): the print order the
+  // operator set by dragging. Body: { part_ids: [7, 3, 4] }, the whole queue top to bottom;
+  // position becomes parts.queue_rank (1, 2, 3...). Only this order sets priority.
+  // Parts not listed keep their rank. Static path, declared before /:id.
+  router.put('/queue/order', express.json(), (req, res) => {
+    const ids = req.body?.part_ids;
+    if (!Array.isArray(ids) || ids.length === 0 || !ids.every(id => Number.isInteger(id))) {
+      return res.status(400).json({ error: 'part_ids must be a non-empty array of part ids' });
+    }
+    if (new Set(ids).size !== ids.length) return res.status(400).json({ error: 'part_ids contains duplicates' });
+    const known = new Set(db.prepare(`SELECT id FROM parts WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids).map(r => r.id));
+    const unknown = ids.filter(id => !known.has(id));
+    if (unknown.length) return res.status(404).json({ error: `Part not found: ${unknown.join(', ')}` });
+    const set = db.prepare('UPDATE parts SET queue_rank = ?, updated_at = ? WHERE id = ?');
+    const now = Date.now();
+    db.transaction(() => { ids.forEach((id, i) => set.run(i + 1, now, id)); })();
+    console.log(`[parts] queue order set: ${ids.join(', ')}`);
+    res.json({ success: true, part_ids: ids });
   });
 
   // PUT /api/parts/reorder — set sort_order for a list of part IDs

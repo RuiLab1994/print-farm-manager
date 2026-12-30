@@ -2,6 +2,24 @@
 
 ---
 
+## 2026-12-30: Print priority set only by dragging parts in the Print Queue (fork)
+
+The operators asked to decide what prints first by dragging parts in the Print Queue, and that the queue alone sets priority. Until now the order was project priority, then part order inside each project, so a part could not be moved ahead of another project's parts. Each part now has a queue position (`parts.queue_rank`) set by dragging or with the arrows; the scheduler, the schedule projection and the queue list order by it first, across projects. New parts come after the placed ones until moved. The material, model and group rules are unchanged: a part first in line still goes only to a matching printer. No part counts are touched.
+
+### Changes
+- server/db.js: additive column `parts.queue_rank`
+- server/candidate-query.js: `queueOrderSql`, `hasQueueRank`; candidate `ORDER BY` uses the rank first
+- server/scheduler.js, server/projection.js, server/routes/parts.js: pass `ranked`; queue list uses the same order and returns `queue_rank`
+- server/routes/parts.js: `PUT /api/parts/queue/order`
+- server/schedule-state.js: fingerprint includes `queue_rank`
+- client/src/pages/PrintQueue.jsx: drag handle (mouse and touch), up/down arrows, NEW badge, optimistic order while saving
+- client/src/pages/Projects.jsx: note that project order no longer sets priority
+- client/i18n/it.json: Italian for the new texts
+- server/tests/queue-order.test.js (new), backup-restore.test.js (queue_rank round trip)
+- docs/web-app.md, docs/api.md
+
+---
+
 ## 2026-12-30: Dashboard redesign (fork)
 
 The operators found the Dashboard hard to read (small, dim uppercase labels on a dark background) and approved a new look from a mockup. The page now opens with KPI tiles and an "actions waiting for you" strip where finished prints are confirmed directly (same count pre-fill and job id as Fleet), free and single prints are cleared, and printers with an error or an unset external spool are flagged. Printers are shown as cards with the file, progress, finish time and the spool they feed from; projects keep their per-part bars and estimated finish. Bad Print stays on Fleet because it also decommissions the printer. No server change.

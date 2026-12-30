@@ -25,7 +25,7 @@
 // scan on a farm with years of completed project history, and a project's own status is
 // part of the hash, so activating one changes the fingerprint and pulls its parts in.
 
-const { printerMaterialColumns } = require('./candidate-query');
+const { printerMaterialColumns, hasQueueRank } = require('./candidate-query');
 const crypto = require('crypto');
 
 // Bumped when the set of hashed inputs changes, so an old client's fingerprint can never
@@ -52,13 +52,15 @@ function fingerprint(db) {
     h.update(`J${pr.id}|${pr.status}|${pr.priority}|${pr.required_material || ''}|${pr.required_color || ''}|${pr.allowed_groups || ''};`);
   }
 
+  // Fork: the queue order set by dragging (parts.queue_rank) changes the schedule too.
+  const rankCol = hasQueueRank(db) ? ', parts.queue_rank' : '';
   for (const pt of db.prepare(`
     SELECT parts.id, parts.status, parts.target_qty, parts.completed_qty, parts.sort_order,
-           parts.print_time_seconds
+           parts.print_time_seconds${rankCol}
     FROM parts JOIN projects ON projects.id = parts.project_id
     WHERE projects.status = 'active' ORDER BY parts.id
   `).all()) {
-    h.update(`T${pt.id}|${pt.status}|${pt.target_qty}|${pt.completed_qty}|${pt.sort_order}|${pt.print_time_seconds ?? ''};`);
+    h.update(`T${pt.id}|${pt.status}|${pt.target_qty}|${pt.completed_qty}|${pt.sort_order}|${pt.print_time_seconds ?? ''}|${pt.queue_rank ?? ''};`);
   }
 
   for (const g of db.prepare(`
