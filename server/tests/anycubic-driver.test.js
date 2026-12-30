@@ -191,6 +191,7 @@ describe('checkIfPrinting', () => {
 describe('getAmsDetails', () => {
   test('ACE slots and the external spool in the Bambu display shape', async () => {
     const p = await connected(printer());
+    report('info', { state: 'free' });
     report('multiColorBox', { multi_color_box: [{ id: 0, loaded_slot: 1, humidity: 30, slots: [
       { index: 0, status: 5, type: 'PLA', color: [255, 0, 0] },
       { index: 1, status: 5, type: 'PETG', color: [0, 0, 255] },
@@ -204,6 +205,16 @@ describe('getAmsDetails', () => {
       expect.objectContaining({ slot: 2, loaded: false, type: null }),
     ]);
     expect(d.external).toMatchObject({ slot: -1, loaded: true, type: 'TPU', color: '#010203' });
+  });
+
+  test('external spool not reported yet: the manual material on the printer row, marked manual', async () => {
+    const p = { ...(await connected(printer())), loaded_material: 'petg', loaded_color: '#112233' };
+    report('info', { state: 'free' });
+    expect(anycubic.getAmsDetails(p).external).toMatchObject({ slot: -1, loaded: true, type: 'PETG', color: '#112233', manual: true });
+    report('extfilbox', { type: '', loaded: 0, status_type: -1, current_status: -1 }); // partial query answer
+    expect(anycubic.getAmsDetails(p).external.manual).toBe(true);
+    report('extfilbox', { type: 'PLA', color: [0, 0, 0], loaded: 1, status_type: 3, current_status: 10 });
+    expect(anycubic.getAmsDetails(p).external).toMatchObject({ type: 'PLA', manual: false });
   });
 
   test('ams_settings: external spool, or file filament 1 from the chosen ACE slot', () => {
@@ -281,6 +292,27 @@ describe('uploadAndPrint', () => {
   test('3MF name: the printer keeps the plate as <stem>.gcode', () => {
     expect(_internal.safeName('1712_Corona mercede.3mf')).toBe('Corona_mercede.3mf');
     expect(_internal.safeName('x.gcode')).toBe('x.gcode');
+  });
+});
+
+// ─── Camera ──────────────────────────────────────────────────────────────────
+
+describe('camera', () => {
+  test('stopCapture, pause, startCapture; S1 default URL on the entered host', async () => {
+    const p = await connected(printer());
+    report('info', { state: 'free' });
+    const run = anycubic.startCamera(p);
+    await new Promise(r => setTimeout(r, 1100));
+    handlers.message(`${REPORT}/video/report`, Buffer.from(JSON.stringify({ type: 'video', action: 'startCapture', data: null })));
+    await expect(run).resolves.toBe('http://192.168.1.36:18088/flv');
+    const video = published.filter(m => m.topic === `${CMD}/video`).map(m => m.body.action);
+    expect(video).toEqual(['stopCapture', 'startCapture']);
+  });
+
+  test('a reported URL keeps its path and port, host replaced; non-http falls back', () => {
+    const p = { ip: '10.0.0.9' };
+    expect(_internal.streamUrlFor(p, 'http://192.168.1.36:18088/live/abc')).toBe('http://10.0.0.9:18088/live/abc');
+    expect(_internal.streamUrlFor(p, 'rtsp://x/y')).toBe('http://10.0.0.9:18088/flv');
   });
 });
 

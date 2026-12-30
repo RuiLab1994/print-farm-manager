@@ -960,5 +960,12 @@
  "Light mode": "Chiaro",
  "Dark mode": "Scuro",
  "Anycubic (LAN mode)": "Anycubic (modalità LAN)",
- "Turn on LAN mode on the printer (Settings, Network). Only the IP address is needed. LAN mode disconnects the Anycubic cloud app. Driver built from a community protocol, not yet validated on hardware.": "Attiva la modalità LAN sulla stampante (Impostazioni, Rete). Serve solo l'indirizzo IP. La modalità LAN scollega l'app cloud Anycubic. Driver costruito su un protocollo della community, non ancora verificato sulla stampante."
+ "Turn on LAN mode on the printer (Settings, Network). Only the IP address is needed. LAN mode disconnects the Anycubic cloud app. Driver built from a community protocol, not yet validated on hardware.": "Attiva la modalità LAN sulla stampante (Impostazioni, Rete). Serve solo l'indirizzo IP. La modalità LAN scollega l'app cloud Anycubic. Driver costruito su un protocollo della community, non ancora verificato sulla stampante.",
+ "Set in the farm: the printer has not reported this spool yet. What the printer reports replaces it.": "Impostata nella farm: la stampante non ha ancora comunicato questa bobina. Quello che comunica la stampante la sostituisce.",
+ "Saved in the farm.": "Salvato nella farm.",
+ "Click the external spool to set material and color. The farm keeps it (this printer cannot be told) and uses it to choose the jobs. ACE slots show what the printer reports.": "Clicca la bobina esterna per impostare materiale e colore. La farm lo memorizza (a questa stampante non si può inviare) e lo usa per scegliere i lavori. Gli slot ACE mostrano quello che comunica la stampante.",
+ "This browser cannot play the camera stream": "Questo browser non riesce a riprodurre la telecamera",
+ "Camera not available": "Telecamera non disponibile",
+ "Camera player failed to load": "Il lettore della telecamera non si è caricato",
+ "Spools (ACE)": "Bobine (ACE)"
 }

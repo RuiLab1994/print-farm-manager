@@ -2,6 +2,23 @@
 
 ---
 
+## 2026-12-30: Anycubic spools on the printer page, manual external spool, camera (fork)
+
+After connecting the Kobra S1 Max the operators found no spool card and no camera on its page, and the farm could not match jobs because the printer had not reported its external spool (it reports it only when it changes). The printer page now shows the ACE slots and the external spool. The external spool can be set from the farm: no command for it is documented, so the material is stored on the printer row and used only until the printer reports the spool itself. The camera's HTTP-FLV stream is relayed by the server and played with mpegts.js, a new client dependency (Apache-2.0, loaded only when an Anycubic camera is shown). Not yet validated on hardware: neither the camera nor the manual spool with a real job has been observed.
+
+### Changes
+- server/drivers/anycubic.js: external spool falls back to the manual `loaded_material` / `loaded_color` (marked manual) until reported; partial `extfilbox` answers ignored; `startCamera` / `stopCamera`
+- server/routes/ams.js: GET and PUT for Anycubic (only the external spool, stored on the row; `editable` in the answer)
+- server/routes/camera.js: `GET /api/printers/:id/camera/stream` FLV relay with shared capture and delayed stop
+- client/src/components/FlvCameraView.jsx (new), client/package.json: mpegts.js player
+- client/src/components/AmsView.jsx: ACE slots read-only when only the external spool is editable, "Set in the farm" note
+- client/src/pages/PrinterDetail.jsx, Fleet.jsx: spool card and camera for Anycubic
+- client/i18n/it.json: new strings
+- server/tests/anycubic-driver.test.js, ams-route.test.js, camera-route.test.js: manual spool, camera start, Anycubic routes
+- docs/ams.md, docs/camera.md, docs/api.md, docs/multi-brand.md
+
+---
+
 ## 2026-12-30: feat(drivers) add Anycubic connector (fork)
 
 The farm is adding an Anycubic Kobra S1 Max (LAN mode on). Anycubic publishes no local API, so this driver is implemented from the community reverse-engineered LAN protocol in chrisfore/anycubic_ha_local (validated by its author on a Kobra S1 Max, firmware 2.6.9.6). It is not yet validated on hardware in this farm: none of status mapping, upload and auto-start, a single FINISHED credit, cancel from the printer screen, or power-cycle recovery has been observed on a real printer yet. Only the IP is needed: the MQTT login comes from the printer's own handshake. A print start is sent at most once per dispatch, because on this firmware a refused start overwrites the record of the running job, and the latched result of the previous job is never reported between the start and the new job showing up. No new dependency (mqtt, axios, form-data and Node crypto were already in use). No change to part counting.

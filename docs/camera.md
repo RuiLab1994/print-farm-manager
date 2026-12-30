@@ -31,3 +31,15 @@ Every viewer reads from the same connection, so ten open pages still use one cam
 - "connection closed (wrong access code?)": the printer refused the authentication. The access code changes each time LAN mode is toggled.
 - Bambu Studio or Bambu Handy watching the same printer at the same time may compete for the camera.
 - Nothing here touches dispatch, holds or part counts.
+
+## Anycubic (fork)
+
+Anycubic Kobra S1 / S1 Max cameras serve HTTP-FLV on port 18088 (community protocol, see the Anycubic section of [multi-brand.md](multi-brand.md)). Browsers do not play FLV natively, so:
+
+- `GET /api/printers/:id/camera/stream` (server/routes/camera.js) starts the printer's capture through the driver (`startCamera`: stopCapture, 1 s pause, startCapture, as the Anycubic slicer does) and relays the stream from the printer, same origin, so it also works from a phone over Tailscale. Capture is started once and shared; it stops 20 s after the last viewer leaves.
+- `client/src/components/FlvCameraView.jsx` plays it with mpegts.js (Media Source Extensions; iPhone needs iOS 17.1 or later). The library is loaded only when an Anycubic camera is shown.
+- The printer page and the Fleet "Show cameras" thumbnails use it for Anycubic printers.
+- Starting capture turns the printer's chamber light on (community finding).
+
+The stream URL is the one in the printer's startCapture answer if the firmware gives one, else the `info` report's http(s) URL, else `http://<ip>:18088/flv`, always on the entered IP. Not yet validated on hardware.
+

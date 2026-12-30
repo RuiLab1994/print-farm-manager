@@ -52,3 +52,37 @@ test('503 with the reason when the camera does not answer', async () => {
   expect(res.status).toBe(503);
   expect(res.body.error).toBe('Camera not available: ECONNREFUSED');
 });
+
+// Fork: Anycubic HTTP-FLV relay (driver and HTTP faked).
+describe('GET /api/printers/:id/camera/stream', () => {
+  const { PassThrough } = require('stream');
+  let acApp, acDriver, http;
+  beforeEach(() => {
+    db.prepare("INSERT INTO printers (name, ip, type) VALUES ('Anycubic-S1Max', '192.168.1.36', 'anycubic')").run(); // id 4
+    acDriver = { startCamera: jest.fn(async () => 'http://192.168.1.36:18088/flv'), stopCamera: jest.fn() };
+    http = { get: jest.fn(async () => { const s = new PassThrough(); setImmediate(() => { s.write(Buffer.from('FLV\x01')); s.end(); }); return { data: s }; }) };
+    acApp = express();
+    acApp.use('/api/printers/:id/camera', require('../routes/camera')(db, fakeCam, acDriver, http));
+  });
+
+  test('starts capture and relays the FLV stream', async () => {
+    const res = await request(acApp).get('/api/printers/4/camera/stream').buffer(true).parse((r, cb) => {
+      const chunks = []; r.on('data', c => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('video/x-flv');
+    expect(res.body.toString('latin1')).toBe('FLV\x01');
+    expect(acDriver.startCamera).toHaveBeenCalledWith(expect.objectContaining({ id: 4 }));
+    expect(http.get).toHaveBeenCalledWith('http://192.168.1.36:18088/flv', expect.objectContaining({ responseType: 'stream' }));
+  });
+
+  test('503 when the printer is not connected', async () => {
+    acDriver.startCamera.mockRejectedValue(Object.assign(new Error('x'), { code: 'NOT_CONNECTED' }));
+    expect((await request(acApp).get('/api/printers/4/camera/stream')).status).toBe(503);
+  });
+
+  test('400 for a non-Anycubic printer, 404 for an unknown one', async () => {
+    expect((await request(acApp).get('/api/printers/1/camera/stream')).status).toBe(400);
+    expect((await request(acApp).get('/api/printers/99/camera/stream')).status).toBe(404);
+  });
+});

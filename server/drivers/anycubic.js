@@ -168,6 +168,8 @@ function newConn() {
     lastQuery: 0,
     pendingStart: null,  // { filename, at, accepted } after a start was sent
     startWaiter: null,
+    videoWaiter: null,
+    videoUrl: null,
   };
 }
 
@@ -214,11 +216,18 @@ function onMessage(conn, printer, topic, raw) {
     if (typeof obj.code === 'number' && obj.code !== 200 && (JOB_PAUSED.has(phase) || JOB_STOPPED.has(phase))) {
       conn.reason = { code: obj.code, state: phase };
     }
+  } else if (type === 'video') {
+    if (obj.action === 'startCapture') {
+      // S1-family firmware answers with data null; newer firmware gives a tokenized URL.
+      if (typeof data.url === 'string') conn.videoUrl = data.url;
+      if (conn.videoWaiter) conn.videoWaiter();
+    }
   } else if (type === 'multiColorBox') {
     if (Array.isArray(data.multi_color_box)) conn.boxes = data.multi_color_box;
   } else if (type === 'extfilbox') {
     // A query answer is partial (-1 statuses, loaded 0): keep the material, not "empty".
     const partial = data.status_type === -1 && data.current_status === -1;
+    if (partial && !data.type) return; // says nothing: keep what we had (or the manual setting)
     conn.extSpool = { type: data.type || null, color: data.color || null,
       loaded: partial ? (conn.extSpool?.loaded ?? null) : !!data.loaded };
   }
@@ -383,10 +392,13 @@ function rgbHex(c) {
 
 // Same shape as bambu.getAmsDetails: ACE slots are units[0].trays (slot 0-3), the
 // external spool is slot -1. Only the printer's primary ACE unit is used.
+// The external spool is reported only on its own `extfilbox` topic, often only when it
+// changes. Until the printer has said anything about it, the spool shows what the
+// operator set on the printer row (loaded_material / loaded_color), marked manual, so
+// the material check can still match jobs. A report from the printer always wins.
 function getAmsDetails(printer) {
   const conn = connections.get(printer.id);
-  if (!conn?.connected) return null;
-  if (!conn.boxes && !conn.extSpool) return null;
+  if (!conn?.connected || !conn.info) return null;
   const units = [];
   const box = (conn.boxes || []).find(b => Number(b.id) >= 0) || (conn.boxes || [])[0];
   if (box) {
@@ -405,16 +417,17 @@ function getAmsDetails(printer) {
     units.push({ id: Number(box.id) || 0, humidity: box.humidity ?? null, trays });
   }
   const ext = conn.extSpool;
-  const extLoaded = !!ext?.type && ext.loaded !== false;
-  return {
-    units,
-    external: {
-      slot: -1, loaded: extLoaded,
-      type: extLoaded ? ext.type : null, name: null,
-      color: extLoaded ? rgbHex(ext.color) : null,
-      remain: null, active: false,
-    },
-  };
+  let external;
+  if (ext) {
+    const loaded = !!ext.type && ext.loaded !== false;
+    external = { slot: -1, loaded, type: loaded ? ext.type : null, name: null,
+      color: loaded ? rgbHex(ext.color) : null, remain: null, active: false, manual: false };
+  } else {
+    const type = printer.loaded_material ? String(printer.loaded_material).trim().toUpperCase() : null;
+    const color = /^#[0-9a-f]{6}$/i.test(printer.loaded_color || '') ? printer.loaded_color.toUpperCase() : null;
+    external = { slot: -1, loaded: !!type, type, name: null, color, remain: null, active: false, manual: true };
+  }
+  return { units, external };
 }
 
 function rgba(hex) {
@@ -547,6 +560,51 @@ async function cancelJob(printer) {
   }
 }
 
+// ─── Camera ───────────────────────────────────────────────────────────────────
+
+// Starts the printer's camera the way the Anycubic slicer does (community: stopCapture,
+// 1 s pause, startCapture, wait up to 4 s for the video answer) and returns the HTTP-FLV
+// stream URL on printer.ip: the URL from the answer if the firmware gave one, else the
+// info report's urls.rtspUrl if it is http(s), else the S1-family default :18088/flv.
+// Note: starting capture also turns the chamber light on (community finding).
+const VIDEO_KICK_DELAY_MS = 1000;
+const VIDEO_REPLY_MS = 4000;
+
+function streamUrlFor(printer, reported) {
+  try {
+    const u = new URL(reported);
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      return `http://${printer.ip}${u.port ? ':' + u.port : ''}${u.pathname}${u.search}`;
+    }
+  } catch (_) {}
+  return `http://${printer.ip}:18088/flv`;
+}
+
+async function startCamera(printer) {
+  const conn = connections.get(printer.id);
+  if (!conn?.connected) {
+    const err = new Error('printer not connected');
+    err.code = 'NOT_CONNECTED';
+    throw err;
+  }
+  conn.videoUrl = null;
+  publish(conn, 'video', 'stopCapture');
+  await new Promise(r => setTimeout(r, VIDEO_KICK_DELAY_MS));
+  const answered = new Promise(resolve => {
+    const timer = setTimeout(() => { conn.videoWaiter = null; resolve(); }, VIDEO_REPLY_MS);
+    conn.videoWaiter = () => { clearTimeout(timer); conn.videoWaiter = null; resolve(); };
+  });
+  publish(conn, 'video', 'startCapture');
+  await answered;
+  return streamUrlFor(printer, conn.videoUrl || conn.info?.urls?.rtspUrl || '');
+}
+
+function stopCamera(printer) {
+  const conn = connections.get(printer.id);
+  if (!conn?.connected) return;
+  try { publish(conn, 'video', 'stopCapture'); } catch (_) {}
+}
+
 // ─── Live controls (same contract as bambu.js) ────────────────────────────────
 
 function num(v) { const n = Number(v); return v == null || Number.isNaN(n) ? null : n; }
@@ -590,6 +648,7 @@ function sendControl(printer, action) {
 
 module.exports = {
   getStatus, uploadAndPrint, cancelJob, checkIfPrinting, getAmsDetails, getTelemetry, sendControl, dropConnection,
+  startCamera, stopCamera,
   // for tests
-  _internal: { sign, decryptCtrl, onHost, mapState, amsSettings, safeName, handshake, connections, newConn, onMessage },
+  _internal: { streamUrlFor, sign, decryptCtrl, onHost, mapState, amsSettings, safeName, handshake, connections, newConn, onMessage },
 };

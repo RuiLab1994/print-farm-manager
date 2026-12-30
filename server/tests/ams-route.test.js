@@ -111,3 +111,38 @@ describe('PUT /api/printers/:id/ams/slots/:slot', () => {
     expect((await request(app).put('/api/printers/9/ams/slots/0').send({ filament_id: 'GFL99', color: '#000000' })).status).toBe(404);
   });
 });
+
+// Fork: Anycubic shows its spools; only the external spool can be set, stored on the row.
+describe('Anycubic printers', () => {
+  let acApp, acDriver;
+  beforeEach(() => {
+    db.exec('ALTER TABLE printers ADD COLUMN loaded_material TEXT; ALTER TABLE printers ADD COLUMN loaded_color TEXT;');
+    db.prepare("INSERT INTO printers (name, ip, type) VALUES ('Anycubic-S1Max', '192.168.1.36', 'anycubic')").run(); // id 4
+    acDriver = { getAmsDetails: jest.fn(() => ({ units: [], external: { slot: -1, loaded: false } })) };
+    acApp = express();
+    acApp.use(express.json());
+    acApp.use('/api/printers/:id/ams', require('../routes/ams')(db, driver, events, acDriver));
+  });
+
+  test('GET uses the Anycubic driver and says only the external spool is editable', async () => {
+    const res = await request(acApp).get('/api/printers/4/ams');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ editable: 'external', connected: true });
+    expect(acDriver.getAmsDetails).toHaveBeenCalled();
+    expect(driver.getAmsDetails).not.toHaveBeenCalled();
+  });
+
+  test('PUT on the external spool stores the material on the printer row, nothing sent', async () => {
+    const res = await request(acApp).put('/api/printers/4/ams/slots/-1').send({ filament_id: 'GFG99', color: '#00ff00' });
+    expect(res.status).toBe(202);
+    expect(res.body).toMatchObject({ sent: false, stored: true, type: 'PETG' });
+    expect(db.prepare('SELECT loaded_material, loaded_color FROM printers WHERE id = 4').get())
+      .toEqual({ loaded_material: 'PETG', loaded_color: '#00FF00' });
+    expect(driver.setAmsFilament).not.toHaveBeenCalled();
+  });
+
+  test('PUT on an ACE slot is refused', async () => {
+    const res = await request(acApp).put('/api/printers/4/ams/slots/1').send({ filament_id: 'GFL99', color: '#000000' });
+    expect(res.status).toBe(400);
+  });
+});

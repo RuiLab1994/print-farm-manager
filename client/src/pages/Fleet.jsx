@@ -5,6 +5,7 @@ import EmptyState from '../components/EmptyState';
 import { useConfirm } from '../useConfirm';
 import { useToast } from '../useToast';
 import CameraView from '../components/CameraView';
+import FlvCameraView from '../components/FlvCameraView';
 import AmsView from '../components/AmsView';
 import PrinterErrors from '../components/PrinterErrors';
 
@@ -182,6 +183,7 @@ function PrinterCard({ printer, selected, onToggleSelect, onSetReady, onBadPrint
       {showCamera && printer.type === 'bambu' && (
         <CameraView printerId={printer.id} intervalMs={3000} compact />
       )}
+      {showCamera && printer.type === 'anycubic' && <FlvCameraView printerId={printer.id} compact />}
 
       {/* Upload in progress — file is being transferred to the printer */}
       {isUploading && (
@@ -373,7 +375,7 @@ export default function Fleet() {
     try { localStorage.setItem('fleet.showCameras', JSON.stringify(!v)); } catch (_) {}
     return !v;
   });
-  const hasBambu = printers.some(p => p.type === 'bambu');
+  const hasBambu = printers.some(p => p.type === 'bambu' || p.type === 'anycubic');
 
   useEffect(() => {
     fetch('/api/models').then(r => r.json()).then(setAllModels).catch(() => {});

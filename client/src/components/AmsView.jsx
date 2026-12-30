@@ -84,7 +84,7 @@ function ExternalChip({ ext }) {
   );
 }
 
-export default function AmsView({ ams, compact = false, onEdit = null, editor = null, externalOnly = false }) {
+export default function AmsView({ ams, compact = false, onEdit = null, editor = null, externalOnly = false, editUnits = true }) {
   if (!ams) {
     return compact ? null : (
       <div style={{ fontSize: 13, color: '#64748b' }}>Waiting for the printer to report the AMS…</div>
@@ -99,6 +99,9 @@ export default function AmsView({ ams, compact = false, onEdit = null, editor = 
     <div>
       <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>External spool</div>
       <Swatch label="Ext" t={{ ...extTray, slot: -1 }} onEdit={onEdit} />
+      {extTray.loaded && extTray.manual && (
+        <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>Set in the farm: the printer has not reported this spool yet. What the printer reports replaces it.</div>
+      )}
       {!extTray.loaded && (
         <div style={{ fontSize: 13, color: '#fbbf24', marginTop: 6 }}>No material set for the external spool. Set it here, on the printer screen or in Bambu Studio: until then the farm sends this printer no job that needs a material.</div>
       )}
@@ -133,7 +136,7 @@ export default function AmsView({ ams, compact = false, onEdit = null, editor = 
         <div key={u.id}>
           <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>AMS {UNIT_LETTERS[u.id] || u.id + 1}</div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {u.trays.map(t => <Swatch key={t.slot} label={slotLabel(u.id, t.tray)} t={t} onEdit={onEdit} />)}
+            {u.trays.map(t => <Swatch key={t.slot} label={slotLabel(u.id, t.tray)} t={t} onEdit={editUnits ? onEdit : null} />)}
           </div>
           {editor && editor.unitId === u.id && editor.node}
         </div>
@@ -259,7 +262,7 @@ export function AmsPanel({ printerId }) {
         onClose={() => setEditing(null)}
         onSent={() => {
           setEditing(null);
-          setNotice('Sent to the printer: it updates in a few seconds.');
+          setNotice(data.editable === 'external' ? 'Saved in the farm.' : 'Sent to the printer: it updates in a few seconds.');
           setTimeout(() => { load(); setNotice(null); }, 4000);
         }}
       />
@@ -275,11 +278,15 @@ export function AmsPanel({ printerId }) {
         </div>
       )}
       {data.ams
-        ? <AmsView ams={data.ams} externalOnly={data.has_ams === 0} onEdit={onEdit} editor={editor} />
+        ? <AmsView ams={data.ams} externalOnly={data.has_ams === 0} onEdit={onEdit} editor={editor} editUnits={data.editable !== 'external'} />
         : <div style={{ fontSize: 13, color: '#64748b' }}>Waiting for the printer to report the AMS…</div>}
       {notice && <div style={{ marginTop: 10, fontSize: 12, color: '#86efac' }}>{notice}</div>}
       {data.connected && !editing && (
-        <div style={{ marginTop: 10, fontSize: 11, color: '#475569' }}>Click a slot or the external spool to change material and color. The printer stores it and the farm uses it to choose the jobs.</div>
+        <div style={{ marginTop: 10, fontSize: 11, color: '#475569' }}>
+          {data.editable === 'external'
+            ? <>Click the external spool to set material and color. The farm keeps it (this printer cannot be told) and uses it to choose the jobs. ACE slots show what the printer reports.</>
+            : <>Click a slot or the external spool to change material and color. The printer stores it and the farm uses it to choose the jobs.</>}
+        </div>
       )}
     </div>
   );

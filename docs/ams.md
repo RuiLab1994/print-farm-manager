@@ -27,6 +27,8 @@ The printer stores the setting and reports it; the card shows it within a few se
 
 **External spool (fork, slot `-1`).** Click the external spool on the printer page to set it the same way, also on printers marked without AMS. OpenBambuAPI documents only the AMS form of the command, so the addressing comes from Bambu Studio's own source: `ams_id` 255 (`VIRTUAL_TRAY_MAIN_ID`), `tray_id` 254 (`VIRTUAL_TRAY_DEPUTY_ID`), `slot_id` 0 (`src/slic3r/GUI/DeviceCore/DevDefs.h`, `MachineObject::command_ams_filament_settings` in `DeviceManager.cpp`). Refused while it feeds the current print: always on a printer without AMS, or when no AMS tray is active. Since the material check (docs/material-check.md) matches jobs against what the printer reports, setting the spool here is how an operator tells the farm a spool was changed. Implemented from Bambu Studio source; not yet validated on hardware.
 
+**Anycubic (fork).** The printer page shows the ACE slots and the external spool of an Anycubic printer, read-only except for the external spool. No command to set a spool on an Anycubic printer is documented, so clicking the external spool stores the material and colour on the printer row (`loaded_material` / `loaded_color`) instead of sending them. The driver uses that manual setting as the external spool's material only until the printer reports the spool itself (it does so on its own `extfilbox` topic, often only when the spool changes); a report always wins. The card says "Set in the farm" while the manual setting is in use.
+
 ## Where the data comes from
 
 The Bambu driver already keeps the printer's MQTT reports (`server/drivers/bambu.js`). The AMS fields, as documented in [OpenBambuAPI mqtt.md](https://github.com/Doridian/OpenBambuAPI/blob/main/mqtt.md):

@@ -292,9 +292,11 @@ Live AMS contents of one Bambu printer (fork feature, see [ams.md](ams.md)), fro
 
 `slot` is `(ams_id * 4) + tray_id`, the same number a G-code's `ams_slot` uses. `preset` is the filament profile id the printer stores for the tray (`tray_info_idx`). `remain` is the percentage left, reported only for Bambu RFID spools (`null` for other brands). `active` marks the tray the printer is feeding from now. `connected` is `false` (and `ams` `null`) until the printer has sent its first report. When the printer is marked without AMS (`has_ams: 0`), `ams.units` is empty and only `ams.external` is filled, so the external spool's material stays visible (it is what jobs are matched against, see [material-check.md](material-check.md)). The same applies to `ams` on `GET /api/printers`.
 
+**Anycubic (fork).** Also answers for `anycubic` printers: `ams.units` holds the ACE slots (0 to 3) and `ams.external` the external spool. The response carries `"editable": "external"` (Bambu: `"all"`): only the external spool can be set. While the printer has not reported its external spool, `ams.external` shows the printer's manual `loaded_material` / `loaded_color` with `"manual": true`.
+
 | Status | When |
 |---|---|
-| 400 | The printer is not of type `bambu` |
+| 400 | The printer is not of type `bambu` or `anycubic` |
 | 404 | Printer not found |
 
 ### `PUT /api/printers/:id/ams/slots/:slot`
@@ -313,9 +315,11 @@ Success: `202`
 { "sent": true, "slot": 2, "filament_id": "GFG99", "type": "PETG", "color": "#FFD700" }
 ```
 
+**Anycubic (fork).** Only slot `-1`. Nothing is sent to the printer (no documented command): the preset's type and the colour are stored as the printer's `loaded_material` / `loaded_color`, used until the printer reports the spool itself. Answer `{ "sent": false, "stored": true, "slot": -1, ... }`.
+
 | Status | When |
 |---|---|
-| 400 | Not a Bambu printer, missing field, unknown `filament_id`, colour not `#RRGGBB`, slot out of range |
+| 400 | Not a Bambu or Anycubic printer, missing field, unknown `filament_id`, colour not `#RRGGBB`, slot out of range, an ACE slot on an Anycubic printer |
 | 404 | Printer not found |
 | 409 | An AMS slot on a printer marked without AMS, or the slot is in use while the printer is PRINTING or PAUSED (the external spool counts as in use without AMS or when no tray is active) |
 | 503 | No live MQTT connection to the printer |
@@ -430,6 +434,22 @@ Errors:
 | 400 | The printer is not of type `bambu`, or it has no `ip` or `api_key` (LAN access code) |
 | 404 | Printer not found |
 | 503 | No frame arrived in time; `error` gives the reason (connection refused, wrong access code, timeout) |
+
+### `GET /api/printers/:id/camera/stream`
+
+Live video of an Anycubic printer (fork, see [camera.md](camera.md)), relayed from the printer's HTTP-FLV stream. The first viewer starts the printer's capture (stopCapture, 1 s, startCapture); capture stops 20 s after the last viewer leaves (`ANYCUBIC_IDLE_STOP_MS`).
+
+Success: `200`, `Content-Type: video/x-flv`, `Cache-Control: no-store`, body is the endless FLV stream.
+
+```json
+{ "error": "Camera not available: connect ECONNREFUSED 192.168.1.36:18088" }
+```
+
+| Status | When |
+|---|---|
+| 400 | The printer is not of type `anycubic` |
+| 404 | Printer not found |
+| 503 | Printer not connected, or the stream could not be opened |
 
 ### `POST /api/printers/import`
 

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import CameraView from '../components/CameraView';
+import FlvCameraView from '../components/FlvCameraView';
 import { AmsPanel } from '../components/AmsView';
 import { PrinterErrorsPanel } from '../components/PrinterErrors';
 import PrinterLivePanel from '../components/PrinterLivePanel';
@@ -552,26 +553,28 @@ export default function PrinterDetail() {
       {/* Errors the printer reports now (fork feature: docs/printer-errors.md) */}
       {printer.is_active !== 0 && <PrinterErrorsPanel printerId={printer.id} />}
 
-      {/* AMS contents (Bambu only, fork feature: docs/ams.md) */}
-      {printer.type === 'bambu' && printer.is_active !== 0 && (
+      {/* AMS contents (Bambu; Anycubic ACE and external spool; fork feature: docs/ams.md) */}
+      {(printer.type === 'bambu' || printer.type === 'anycubic') && printer.is_active !== 0 && (
         <div style={{
           background: '#131720', border: '1px solid #1e2433',
           borderRadius: 8, padding: '14px 18px', marginBottom: 24,
         }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 10 }}>AMS</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 10 }}>{printer.type === 'anycubic' ? <>Spools (ACE)</> : <>AMS</>}</div>
           <AmsPanel printerId={printer.id} key={printer.has_ams ?? 'auto'} />
         </div>
       )}
 
       {/* Camera (Bambu A1/P1 only, fork feature: docs/camera.md) */}
-      {printer.type === 'bambu' && printer.is_active !== 0 && (
+      {(printer.type === 'bambu' || printer.type === 'anycubic') && printer.is_active !== 0 && (
         <div style={{
           background: '#131720', border: '1px solid #1e2433',
           borderRadius: 8, padding: '14px 18px', marginBottom: 24,
         }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 8 }}>Camera</div>
           <div style={{ maxWidth: 720 }}>
-            <CameraView printerId={printer.id} intervalMs={1000} />
+            {printer.type === 'anycubic'
+              ? <FlvCameraView printerId={printer.id} />
+              : <CameraView printerId={printer.id} intervalMs={1000} />}
           </div>
         </div>
       )}
