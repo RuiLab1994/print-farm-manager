@@ -131,6 +131,13 @@ describe('POST plate-clear', () => {
     expect(scheduler.scheduleForPrinter).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
     expect(events.insert).toHaveBeenCalledWith(1, 'free_print', 'Plate cleared after free print');
   });
+  test('closes a single print from the Dashboard that was on this printer (docs/quick-prints.md)', async () => {
+    require('../quick-prints').ensureSchema(db);
+    db.prepare("INSERT INTO quick_prints (filename, filepath, printer_model, status, printer_id, created_at) VALUES ('a.3mf', 'missing.3mf', 'p1s', 'printing', 1, 1)").run();
+    db.prepare("UPDATE printers SET manual_print = 1, status = 'FINISHED'").run();
+    expect((await request(app).post('/api/printers/1/plate-clear')).status).toBe(200);
+    expect(db.prepare('SELECT status FROM quick_prints').get().status).toBe('done');
+  });
   test('409 while still printing or without a free print, 404 unknown', async () => {
     expect((await request(app).post('/api/printers/1/plate-clear')).status).toBe(409);
     db.prepare("UPDATE printers SET manual_print = 1, status = 'PRINTING'").run();

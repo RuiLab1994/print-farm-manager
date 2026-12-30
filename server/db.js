@@ -255,6 +255,9 @@ try {
   }
 } catch (_) {}
 
+// Fork (docs/quick-prints.md): single prints queued from the Dashboard, outside projects.
+try { require('./quick-prints').ensureSchema(db); } catch (_) {}
+
 // Settings table — key/value store for operator-configurable options
 try {
   db.exec(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);

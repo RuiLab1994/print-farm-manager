@@ -2,6 +2,27 @@
 
 ---
 
+## 2026-12-30: Single prints from the Dashboard, and setting the external spool from the farm (fork)
+
+The operator's partner needs one-off prints that are not production. The free print on the printer page needs a free printer picked by hand, so the Dashboard now has a "Single prints" card: upload a file with its model (material read from the file), and it goes before production work to the first free printer of that model with the material loaded. It is never counted (no job row) and ends like a free print, with "Plate clear". The operator also asked to change the spool from the farm after swapping it: the external spool can now be set from the printer page like an AMS tray, also on printers without AMS, which is what the material check reads. Both implemented from protocol docs and Bambu Studio source; not yet validated on hardware.
+
+### Changes
+- server/quick-prints.js (new): `quick_prints` table, reservation, upload with retry limit, close on plate clear, restart recovery
+- server/routes/quick-prints.js (new): `GET/POST /api/quick-prints`, `POST /api/quick-prints/:id/cancel`
+- server/scheduler.js: `_reserveQuickPrint` offered first in every sweep
+- server/routes/printer-control.js: plate clear closes the single print
+- server/db.js, server/index.js: schema, route, restart recovery
+- server/routes/backup.js: a restore empties the single-print queue (not exported, files not in the backup)
+- server/drivers/bambu.js: `setAmsFilament` slot -1 addresses the external spool (ams_id 255, tray_id 254, slot_id 0)
+- server/routes/ams.js: `PUT /slots/-1`, allowed without AMS, refused while it feeds the print
+- client/src/components/QuickPrintPanel.jsx (new), client/src/pages/Dashboard.jsx: Dashboard card
+- client/src/components/AmsView.jsx: external spool editable, also when not set and without AMS
+- client/i18n/it.json: Italian for the new texts
+- server/tests/quick-prints.test.js (new), printer-control.test.js, ams-route.test.js, bambu-driver.test.js
+- docs/quick-prints.md (new), docs/ams.md, docs/api.md, docs/README.md
+
+---
+
 ## 2026-12-29: Upload asks for the material, the farm picks the AMS slot (fork)
 
 The operator asked to stop choosing an AMS slot when uploading a G-code and to give only the material the file was made for. A slot fixed at upload is wrong as soon as spools move between trays, and it was the reason a file could be fed from the wrong spool. The upload form now has a Material field ("From the file" by default, read from the .3mf); at dispatch the farm feeds the job from the slot holding that material on the chosen printer, preferring the tray already in use. Printers with an AMS now match a file when any slot holds its material. Implemented from protocol docs; not yet validated on hardware.

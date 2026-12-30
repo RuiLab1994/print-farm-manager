@@ -4,6 +4,7 @@ const path = require('path');
 const { getDriver } = require('./drivers');
 const { candidateSql, SCHEDULER_COLUMNS, materialBinds, printerMaterialColumns } = require('./candidate-query');
 const { chooseAmsSlot } = require('./ams-slot');
+const quickPrints = require('./quick-prints');
 const notifications = require('./notifications');
 const events = require('./events');
 const partLedger = require('./partLedger');
@@ -129,6 +130,16 @@ class JobScheduler extends EventEmitter {
         while (activeJobIds.length < batchSize && toDispatch.length > 0) {
           const printer = toDispatch.shift();
           consideredCount++;
+
+          // Fork (docs/quick-prints.md): a queued single print goes before production
+          // work. It is not a job (never counted), so it is not part of the wave's
+          // job wait; its upload promise is still awaited with the others.
+          const quick = this._reserveQuickPrint(printer);
+          if (quick) {
+            uploadPromises.push(quick.promise);
+            continue;
+          }
+
           let reservation;
           try {
             reservation = this._reserveJob(printer);
@@ -174,6 +185,25 @@ class JobScheduler extends EventEmitter {
     } finally {
       this._isSweeping = false;
     }
+  }
+
+  // Fork (docs/quick-prints.md): reserve and start the oldest single print this printer
+  // can take, if any. Returns { promise } or null. Never throws.
+  _reserveQuickPrint(printer) {
+    let driver = null;
+    try { driver = getDriver(printer.type); } catch (_) { return null; }
+    let reservation = null;
+    try {
+      reservation = quickPrints.reserve(this.db, printer, { driver, busy: this._activeUploads.has(printer.id) });
+    } catch (err) {
+      console.error(`[scheduler] Single print reservation error for ${printer.name}:`, err);
+      return null;
+    }
+    if (!reservation) return null;
+    const promise = quickPrints.send(this.db, reservation, {
+      driver, events: require('./events'), activeUploads: this._activeUploads,
+    });
+    return { promise };
   }
 
   // Dispatch a single printer, respecting any in-progress sweep.

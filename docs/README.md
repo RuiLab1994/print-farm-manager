@@ -32,6 +32,7 @@ Prefer Docker over a local Node.js install? `docker compose up --build print-far
 | [docs/filaments.md](filaments.md) | Filament Library — admin-managed type and color lists, API endpoints, client usage |
 | [docs/ams.md](ams.md) | Bambu AMS contents of this fork: MQTT fields, partial-report merge, endpoints, UI |
 | [docs/printer-control.md](printer-control.md) | Live values, printer controls and free prints of this fork |
+| [docs/quick-prints.md](quick-prints.md) | Single prints queued from the Dashboard, outside projects, sent first to a free printer (fork) |
 | [docs/material-check.md](material-check.md) | Material read from the sliced file and from the Bambu printer, so a file only goes to a printer feeding its material (fork) |
 | [docs/printer-errors.md](printer-errors.md) | Printer errors of this fork: Bambu HMS and print_error decoding, Italian explanations, notifications |
 | [docs/camera.md](camera.md) | Bambu A1/P1 live camera of this fork: protocol, shared connection, snapshot endpoint, troubleshooting |

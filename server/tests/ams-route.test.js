@@ -79,8 +79,25 @@ describe('PUT /api/printers/:id/ams/slots/:slot', () => {
     expect((await request(app).put('/api/printers/1/ams/slots/0').send({ filament_id: 'GFL99', color: '#000000' })).status).toBe(202);
   });
 
-  test('409 when the printer is marked without AMS', async () => {
+  test('409 for an AMS slot when the printer is marked without AMS', async () => {
     expect((await request(app).put('/api/printers/3/ams/slots/0').send({ filament_id: 'GFL99', color: '#000000' })).status).toBe(409);
+  });
+
+  test('the external spool (slot -1) can be set, also without AMS', async () => {
+    const res = await request(app).put('/api/printers/3/ams/slots/-1').send({ filament_id: 'GFG99', color: '#ffffff' });
+    expect(res.status).toBe(202);
+    expect(driver.setAmsFilament).toHaveBeenCalledWith(expect.objectContaining({ id: 3 }), expect.objectContaining({ slot: -1, trayType: 'PETG' }));
+    expect(events.insert).toHaveBeenCalledWith(3, 'info_changed', 'External spool: Generic PETG #FFFFFF');
+    expect((await request(app).put('/api/printers/3/ams/slots/-2').send({ filament_id: 'GFG99', color: '#ffffff' })).status).toBe(400);
+  });
+
+  test('409 for the external spool while it feeds the current print', async () => {
+    db.prepare("UPDATE printers SET status = 'PRINTING' WHERE id = 3").run();
+    expect((await request(app).put('/api/printers/3/ams/slots/-1').send({ filament_id: 'GFG99', color: '#ffffff' })).status).toBe(409);
+    // AMS printer feeding from a tray: the external spool is free to change
+    db.prepare("UPDATE printers SET status = 'PRINTING' WHERE id = 1").run();
+    driver.getAmsDetails.mockReturnValue(amsState(1));
+    expect((await request(app).put('/api/printers/1/ams/slots/-1').send({ filament_id: 'GFG99', color: '#ffffff' })).status).toBe(202);
   });
 
   test('503 when the printer is not connected', async () => {

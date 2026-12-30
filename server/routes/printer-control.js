@@ -146,6 +146,8 @@ module.exports = (db, scheduler, { getDriver = require('../drivers').getDriver, 
       return res.status(409).json({ error: 'The free print is still running' });
     }
     db.prepare('UPDATE printers SET manual_print = 0 WHERE id = ?').run(printer.id);
+    // Fork (docs/quick-prints.md): a single print from the Dashboard ends here too.
+    require('../quick-prints').closeOnPrinter(db, printer.id);
     log(printer.id, 'free_print', 'Plate cleared after free print');
     const updated = loadPrinter(printer.id);
     scheduler.scheduleForPrinter(updated);

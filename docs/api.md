@@ -245,6 +245,27 @@ Proxies a live `GET /api/v1/status` call to the printer's PrusaLink API and retu
 }
 ```
 
+### Single prints (fork, see [quick-prints.md](quick-prints.md))
+
+#### `GET /api/quick-prints`
+
+Open single prints (queued, sending, printing) in queue order, and the 10 most recently closed.
+
+```json
+{ "open": [{ "id": 4, "filename": "sample.gcode.3mf", "printer_model": "p1s", "required_material": "PLA", "note": "for a customer",
+             "status": "printing", "printer_id": 2, "printer_name": "Bambu-N3", "ams_slot": -1, "attempts": 0, "error": null,
+             "created_at": 1798620000000, "started_at": 1798620030000, "finished_at": null }],
+  "recent": [] }
+```
+
+#### `POST /api/quick-prints`
+
+Multipart: `file` (required, `.3mf` or `.gcode`; Bambu models need `.3mf`), `printer_model` (required, a `model_id`), `required_material` (optional; default: read from the file), `note` (optional, up to 200 characters). Queues it and sweeps free printers. Success: `201` with the row. `400`: missing field, wrong file type, unknown model.
+
+#### `POST /api/quick-prints/:id/cancel`
+
+Removes a queued single print and its file. `200` with the row, `404` unknown, `409` once it is on a printer.
+
 ### `GET /api/printers/:id/ams`
 
 Live AMS contents of one Bambu printer (fork feature, see [ams.md](ams.md)), from the cached MQTT state. Nothing is sent to the printer.
@@ -284,7 +305,7 @@ Sets the material and colour of one AMS tray on the printer (fork, see [ams.md](
 { "filament_id": "GFG99", "color": "#FFD700" }
 ```
 
-Both fields are required. `filament_id` must be one of the `filament_options` ids; its type and nozzle temperature range are sent along. `slot` is 0 to 15 (the external spool cannot be set: its command is not documented). A printer event "AMS A3: Generic PETG #FFD700" is logged.
+Both fields are required. `filament_id` must be one of the `filament_options` ids; its type and nozzle temperature range are sent along. `slot` is 0 to 15 for an AMS tray, or `-1` for the external spool (fork; addressed as Bambu Studio does, see [ams.md](ams.md)). A printer event "AMS A3: Generic PETG #FFD700" (or "External spool: ...") is logged.
 
 Success: `202`
 
@@ -296,7 +317,7 @@ Success: `202`
 |---|---|
 | 400 | Not a Bambu printer, missing field, unknown `filament_id`, colour not `#RRGGBB`, slot out of range |
 | 404 | Printer not found |
-| 409 | The printer is marked without AMS, or the slot is the tray in use while the printer is PRINTING or PAUSED |
+| 409 | An AMS slot on a printer marked without AMS, or the slot is in use while the printer is PRINTING or PAUSED (the external spool counts as in use without AMS or when no tray is active) |
 | 503 | No live MQTT connection to the printer |
 
 ### `GET /api/printers/:id/errors`

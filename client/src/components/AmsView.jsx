@@ -92,19 +92,26 @@ export default function AmsView({ ams, compact = false, onEdit = null, editor = 
   }
   const units = ams.units || [];
   const ext = ams.external;
+  // The external spool as an editable swatch, shown even when nothing is set on it, so
+  // the operator can set it from here (slot -1, docs/ams.md).
+  const extTray = ext || { slot: -1, loaded: false };
+  const extBlock = (
+    <div>
+      <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>External spool</div>
+      <Swatch label="Ext" t={{ ...extTray, slot: -1 }} onEdit={onEdit} />
+      {!extTray.loaded && (
+        <div style={{ fontSize: 13, color: '#fbbf24', marginTop: 6 }}>No material set for the external spool. Set it here, on the printer screen or in Bambu Studio: until then the farm sends this printer no job that needs a material.</div>
+      )}
+      {editor && editor.unitId === 'ext' && editor.node}
+    </div>
+  );
+
   // A printer set to no AMS always shows its external spool, set or not.
   if (externalOnly) {
-    return compact ? <div><ExternalChip ext={ext} /></div> : (
-      <div>
-        <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>External spool</div>
-        {ext && ext.loaded
-          ? <Swatch label="Ext" t={ext} />
-          : <div style={{ fontSize: 13, color: '#fbbf24' }}>No material set for the external spool. Set it on the printer screen or in Bambu Studio: until then the farm sends this printer no job that needs a material.</div>}
-      </div>
-    );
+    return compact ? <div><ExternalChip ext={ext} /></div> : extBlock;
   }
   if (units.length === 0 && !(ext && ext.loaded)) {
-    return compact ? null : <div style={{ fontSize: 13, color: '#64748b' }}>No AMS connected.</div>;
+    return compact ? null : extBlock;
   }
 
   if (compact) {
@@ -131,12 +138,7 @@ export default function AmsView({ ams, compact = false, onEdit = null, editor = 
           {editor && editor.unitId === u.id && editor.node}
         </div>
       ))}
-      {ext && ext.loaded && (
-        <div>
-          <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>External spool</div>
-          <Swatch label="Ext" t={ext} />
-        </div>
-      )}
+      {extBlock}
     </div>
   );
 }
@@ -177,7 +179,7 @@ function SlotEditor({ printerId, label, tray, options, libraryColors, onClose, o
   const field = { background: '#0a0f1a', border: '1px solid #2d3748', borderRadius: 5, color: '#e2e8f0', padding: '6px 8px', fontSize: 13 };
   return (
     <div style={{ marginTop: 10, background: '#0a0f1a', border: '1px solid #2d3748', borderRadius: 6, padding: 12 }}>
-      <div style={{ fontSize: 13, fontWeight: 600, color: '#e2e8f0', marginBottom: 10 }}>Slot {label}</div>
+      <div style={{ fontSize: 13, fontWeight: 600, color: '#e2e8f0', marginBottom: 10 }}>{tray.slot === -1 ? 'External spool' : `Slot ${label}`}</div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#94a3b8' }}>
           Material
@@ -242,20 +244,8 @@ export function AmsPanel({ printerId }) {
   }, [printerId]);
 
   if (!data) return <div style={{ fontSize: 13, color: '#64748b' }}>Loading…</div>;
-  if (data.has_ams === 0) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontSize: 13, color: '#64748b' }}>
-          AMS turned off for this printer: jobs print from the external spool. Change it with Edit above.
-        </div>
-        {data.ams
-          ? <AmsView ams={data.ams} externalOnly />
-          : <div style={{ fontSize: 13, color: '#64748b' }}>Waiting for the printer to report the AMS…</div>}
-      </div>
-    );
-  }
 
-  const unitOf = slot => Math.floor(slot / 4);
+  const unitOf = slot => (slot === -1 ? 'ext' : Math.floor(slot / 4));
   const editor = editing && {
     unitId: unitOf(editing.tray.slot),
     node: (
@@ -269,23 +259,27 @@ export function AmsPanel({ printerId }) {
         onClose={() => setEditing(null)}
         onSent={() => {
           setEditing(null);
-          setNotice('Sent to the printer: the slot updates in a few seconds.');
+          setNotice('Sent to the printer: it updates in a few seconds.');
           setTimeout(() => { load(); setNotice(null); }, 4000);
         }}
       />
     ),
   };
 
+  const onEdit = data.connected ? (label, tray) => setEditing({ label, tray }) : null;
   return (
     <div>
-      <AmsView
-        ams={data.ams}
-        onEdit={data.connected ? (label, tray) => { if (tray.slot >= 0) setEditing({ label, tray }); } : null}
-        editor={editor}
-      />
+      {data.has_ams === 0 && (
+        <div style={{ fontSize: 13, color: '#64748b', marginBottom: 10 }}>
+          AMS turned off for this printer: jobs print from the external spool. Change it with Edit above.
+        </div>
+      )}
+      {data.ams
+        ? <AmsView ams={data.ams} externalOnly={data.has_ams === 0} onEdit={onEdit} editor={editor} />
+        : <div style={{ fontSize: 13, color: '#64748b' }}>Waiting for the printer to report the AMS…</div>}
       {notice && <div style={{ marginTop: 10, fontSize: 12, color: '#86efac' }}>{notice}</div>}
       {data.connected && !editing && (
-        <div style={{ marginTop: 10, fontSize: 11, color: '#475569' }}>Click a slot to change material and color.</div>
+        <div style={{ marginTop: 10, fontSize: 11, color: '#475569' }}>Click a slot or the external spool to change material and color. The printer stores it and the farm uses it to choose the jobs.</div>
       )}
     </div>
   );

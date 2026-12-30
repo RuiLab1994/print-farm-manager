@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import QuickPrintPanel from '../components/QuickPrintPanel';
 import PollTimer from '../components/PollTimer';
 
 const POLL_INTERVAL_MS = 15000;
@@ -368,6 +369,9 @@ export default function Dashboard() {
             ))}
           </div>
         </div>
+
+        {/* ── SINGLE PRINTS (fork, docs/quick-prints.md) ───────────────────── */}
+        <QuickPrintPanel />
 
         {/* ── ACTIVE PROJECTS ─────────────────────────────────────────────── */}
         <div style={{ background: '#111827', borderRadius: 10, padding: '16px 20px' }}>

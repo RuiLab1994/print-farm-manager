@@ -106,6 +106,7 @@ const server = app.listen(PORT, () => {
   app.use('/api/projects', require('./routes/projects')(db, scheduler));
   app.use('/api/parts',    require('./routes/parts')(db, scheduler));
   app.use('/api/gcodes',   require('./routes/gcodes')(db, scheduler));
+  app.use('/api/quick-prints', require('./routes/quick-prints')(db, scheduler));
 
   scheduler.start();
   poller.start();
@@ -114,6 +115,9 @@ const server = app.listen(PORT, () => {
   // Fork (docs/material-check.md): files uploaded before material detection existed get
   // their sliced-for material read once, before the first dispatch sweep.
   require('./material-backfill').backfillDetectedMaterials(db);
+
+  // Fork (docs/quick-prints.md): single prints caught mid-upload by a restart.
+  require('./quick-prints').recoverInterrupted(db);
 
   // Wait for the first poll to complete before sweeping — ensures DB status reflects
   // live printer state rather than whatever was last persisted before shutdown.

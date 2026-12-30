@@ -23,7 +23,9 @@ On the printer page, click a slot in the AMS card, choose a material and a colou
 - `tray_info_idx`, `tray_type` and the nozzle temperature range of the chosen **Generic** preset. The list (`server/bambu-filaments.js`) is taken from Bambu Studio's official profiles (`resources/profiles/BBL/filament/Generic * @base.json`, filament_id, filament_type and temperature range resolved through `inherits`). Generic presets are the right choice for spools of other brands; Bambu RFID spools set themselves.
 - `tray_color` as `RRGGBBFF`. Colours of the filament library that have a hex value are offered as quick picks.
 
-The printer stores the setting and reports it; the card shows it within a few seconds. Refused: the tray in use while printing or paused (409), a printer marked without AMS (409), a printer that is not connected (503). The external spool cannot be set from here because its command is not in the protocol documentation. Each change is logged in the printer's event history.
+The printer stores the setting and reports it; the card shows it within a few seconds. Refused: the tray in use while printing or paused (409), an AMS slot on a printer marked without AMS (409), a printer that is not connected (503). Each change is logged in the printer's event history.
+
+**External spool (fork, slot `-1`).** Click the external spool on the printer page to set it the same way, also on printers marked without AMS. OpenBambuAPI documents only the AMS form of the command, so the addressing comes from Bambu Studio's own source: `ams_id` 255 (`VIRTUAL_TRAY_MAIN_ID`), `tray_id` 254 (`VIRTUAL_TRAY_DEPUTY_ID`), `slot_id` 0 (`src/slic3r/GUI/DeviceCore/DevDefs.h`, `MachineObject::command_ams_filament_settings` in `DeviceManager.cpp`). Refused while it feeds the current print: always on a printer without AMS, or when no AMS tray is active. Since the material check (docs/material-check.md) matches jobs against what the printer reports, setting the spool here is how an operator tells the farm a spool was changed. Implemented from Bambu Studio source; not yet validated on hardware.
 
 ## Where the data comes from
 

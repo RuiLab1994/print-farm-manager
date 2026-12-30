@@ -586,12 +586,20 @@ function setAmsFilament(printer, { slot, trayInfoIdx, trayType, color, tempMin, 
     err.code = 'NOT_CONNECTED';
     throw err;
   }
+  // Fork (docs/ams.md): slot -1 is the external spool. Bambu Studio addresses it as
+  // ams_id 255 (VIRTUAL_TRAY_MAIN_ID) with tray_id 254 (VIRTUAL_TRAY_DEPUTY_ID) and
+  // slot_id 0 (src/slic3r/GUI/DeviceCore/DevDefs.h and
+  // MachineObject::command_ams_filament_settings in DeviceManager.cpp); OpenBambuAPI
+  // documents only the AMS form of this command.
+  const external = slot === -1;
+  const address = external
+    ? { ams_id: 255, slot_id: 0, tray_id: 254 }
+    : { ams_id: Math.floor(slot / 4), tray_id: slot % 4 };
   const payload = {
     print: {
       sequence_id:     '0',
       command:         'ams_filament_setting',
-      ams_id:          Math.floor(slot / 4),
-      tray_id:         slot % 4,
+      ...address,
       tray_info_idx:   trayInfoIdx,
       tray_color:      color.replace('#', '').toUpperCase() + 'FF', // RRGGBBAA, alpha always FF
       nozzle_temp_min: tempMin,
@@ -600,7 +608,7 @@ function setAmsFilament(printer, { slot, trayInfoIdx, trayType, color, tempMin, 
     },
   };
   conn.client.publish(`device/${printer.serial_number}/request`, JSON.stringify(payload));
-  console.log(`[bambu] ${printer.name}: AMS slot ${slot} set to ${trayType} ${color}`);
+  console.log(`[bambu] ${printer.name}: ${external ? 'external spool' : `AMS slot ${slot}`} set to ${trayType} ${color}`);
 }
 
 // ─── Check if printing ────────────────────────────────────────────────────────

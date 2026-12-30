@@ -159,6 +159,10 @@ module.exports = (db) => {
         // describe the parts being replaced. Ledger rows in the backup are restored
         // below; parts from an older backup without them are rebuilt after the insert.
         db.prepare('DELETE FROM part_qty_ledger').run();
+        // Fork (docs/quick-prints.md): single prints are a short-lived queue whose files
+        // are not in the backup, and they point at printer ids being replaced here, so
+        // they are neither exported nor restored: a restore empties the queue.
+        try { db.prepare('DELETE FROM quick_prints').run(); } catch (_) { /* table not created */ }
         db.prepare('DELETE FROM printer_events').run();
         db.prepare('DELETE FROM jobs').run();
         db.prepare('DELETE FROM gcodes').run();

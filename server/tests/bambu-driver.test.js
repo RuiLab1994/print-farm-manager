@@ -463,6 +463,16 @@ describe('setAmsFilament', () => {
       .toBe(`device/${printer.serial_number}/request`);
   });
 
+  test('the external spool (slot -1) is addressed as Bambu Studio does: ams_id 255, tray_id 254', () => {
+    const printer = nextPrinter();
+    bambu.getStatus(printer);
+    bambu.setAmsFilament(printer, { slot: -1, trayInfoIdx: 'GFG99', trayType: 'PETG', color: '#ffffff', tempMin: 220, tempMax: 270 });
+    expect(findPayload('ams_filament_setting')).toEqual({
+      sequence_id: '0', command: 'ams_filament_setting', ams_id: 255, slot_id: 0, tray_id: 254,
+      tray_info_idx: 'GFG99', tray_color: 'FFFFFFFF', nozzle_temp_min: 220, nozzle_temp_max: 270, tray_type: 'PETG',
+    });
+  });
+
   test('throws NOT_CONNECTED without a connection', () => {
     expect(() => bambu.setAmsFilament(nextPrinter(), { slot: 0, trayInfoIdx: 'GFL99', trayType: 'PLA', color: '#000000', tempMin: 190, tempMax: 240 }))
       .toThrow(expect.objectContaining({ code: 'NOT_CONNECTED' }));
